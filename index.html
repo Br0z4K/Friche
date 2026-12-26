@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Friche</title>
+<meta name="claude:search" content="Friche est un prototype de jeu original de stratégie et survie solo sur une carte en hexagones en 3D isométrique, douze ans après une guerre nucléaire. On marche pour dissiper la cendre, on libère forêts, villes, plaines, montagnes et bords de mer, on affronte des créatures propres à chaque biome, et on fait évoluer sa base de la roulotte au bastion. Jeu géolocalisé, exploration, conquête mobile.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Friche"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icone.png"><link rel="icon" href="icone.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Saira:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#b3a99f;--pan:#33262a;--pan2:#523d40;--ink:#fff;--mut:#dccdc6;--acc:#ff8447;--ok:#dbe37e;--warn:#ffd166}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Saira,system-ui,sans-serif;overflow:hidden;position:fixed;inset:0}
+h1,h2,h3{font-family:"Saira Condensed",Saira,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button{font:600 16px/1.15 Saira,system-ui,sans-serif;color:var(--ink);background:var(--pan2);border:0;border-radius:10px;min-height:44px;padding:8px 14px;cursor:pointer;touch-action:manipulation}
+button.go{background:var(--acc);color:#2b1410}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,canvas:focus-visible{outline:3px solid var(--warn);outline-offset:-3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#hud{position:absolute;top:0;left:0;right:0;padding:10px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;pointer-events:none}
+#res{display:flex;gap:4px 14px;background:var(--pan);border-radius:12px;padding:6px 14px;font-weight:600;align-items:center;flex-wrap:wrap}
+#res img{width:24px;height:24px;vertical-align:-6px;margin-right:4px}
+#res h1{font-size:24px;margin-right:4px}
+#obj{background:var(--ok);color:#22301a;border-radius:12px;padding:7px 14px;font-weight:600;max-width:440px}
+#dose{background:var(--pan);border-radius:12px;padding:5px 14px;font-weight:600;display:flex;gap:10px;align-items:center}
+#dose i{display:block;width:110px;height:10px;border-radius:5px;background:var(--pan2);overflow:hidden}#dose u{display:block;height:100%;background:var(--warn)}#dose.b u{background:var(--acc)}
+#tide{background:var(--acc);color:#2b1410;border-radius:12px;padding:4px 14px;font-weight:600;pointer-events:auto}
+#toast{background:#fff;color:#33262a;border-radius:12px;padding:8px 14px;max-width:440px}
+[hidden]{display:none!important}
+</style>
+<canvas id="c" tabindex="0" aria-label="Carte en hexagones. Touchez une zone pour la sélectionner. Flèches du clavier : marcher librement."></canvas>
+<header id="hud">
+  <div id="res"></div>
+  <div id="obj"></div>
+  <div id="dose" hidden><span></span><i><u></u></i></div>
+  <button id="tide" data-a="tide" hidden></button>
+  <div id="toast" role="status" hidden></div>
+</header>
+<style>
+#side{position:absolute;left:0;right:0;bottom:0;background:var(--pan);border-radius:18px 18px 0 0;display:flex;flex-direction:column;max-height:52%}
+nav{padding-bottom:max(8px,env(safe-area-inset-bottom))!important}#hud{padding-top:max(10px,env(safe-area-inset-top))!important}#side.big{max-height:72%}@media(max-width:799px){#side.big #rec,#res h1{display:none}#res{gap:4px 12px}#dose span{white-space:nowrap}#dose i{width:70px}}#abri{display:block;width:100%;height:210px;border-radius:12px;margin:10px 0}
+.bar{height:12px;border-radius:6px;background:var(--pan2);overflow:hidden;margin:4px 0 10px}.bar b{display:block;height:100%;background:var(--ok)}
+.lv{color:var(--warn)}
+.px img{width:20px;height:20px;vertical-align:-4px}.sp{display:inline-block;flex:none;background-image:url(sprites.webp);background-repeat:no-repeat}
+.hero{display:block;margin:4px auto 10px!important}.top{display:flex;gap:12px;align-items:center}.top>div{flex:1}
+#obj{display:flex;gap:8px;align-items:center}#obj .sp{margin-block:-12px -4px}
+#sheet{overflow-y:auto;padding:14px 16px 10px}
+#sheet h2{font-size:28px}#sheet h3{font-size:20px;margin:14px 0 6px}
+#sheet p{margin:4px 0 10px;color:var(--mut)}
+#sheet p b{color:#fff}
+.row{display:flex;gap:10px;align-items:center;padding:6px 0}
+.row img{width:42px;height:42px;flex:none}.row>div{flex:1;line-height:1.25}
+.row small{display:block;font-size:14px;color:var(--mut)}
+.step{display:flex;align-items:center;gap:2px}.step b{width:30px;text-align:center}.row .step button{width:44px;padding:0;font-size:20px}
+.row button{white-space:nowrap;padding:8px 10px}.px+.px{margin-left:8px}.px img{width:20px;height:20px;vertical-align:-4px}
+.acts{position:sticky;bottom:-10px;background:var(--pan);padding:8px 0 10px;display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.acts button{flex:1 1 140px}
+.fore{border-radius:10px;padding:8px 12px;font-weight:600;background:var(--pan2)}
+.fore.g{background:var(--ok);color:#22301a}.fore.m{background:var(--warn);color:#33240a}.fore.b{background:var(--acc);color:#2b1410}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px 8px 8px}
+nav button{background:none;padding:6px 2px;font-size:15px}nav button[aria-pressed=true]{background:var(--pan2)}
+#rec{position:absolute;right:12px;bottom:calc(100% + 12px);background:var(--pan)}
+@media(min-width:800px){#side,#side.big{left:auto;top:0;width:370px;max-height:none;border-radius:0}#sheet{flex:1;padding:20px}#rec{right:calc(100% + 14px);bottom:14px}#hud{right:370px;padding:14px}}
+</style>
+<aside id="side">
+  <button id="rec" data-a="rec">Recentrer</button>
+  <div id="sheet"></div>
+  <nav>
+    <button data-a="tab" data-v="zone">Zone</button><button data-a="tab" data-v="abri">Base</button><button data-a="tab" data-v="tr">Troupes</button><button data-a="tab" data-v="log">Carnet</button>
+  </nav>
+</aside>
+<script>
+{
+/* ---------- Règles du jeu : tout l'équilibrage est ici ---------- */
+const HEX=150;            // côté d'un hexagone en mètres Mercator (environ 100 m réels en France)
+const MARCHE=130, VUE=75, PRISE=45;   // vitesse simulée, rayon dévoilé, rayon de ramassage
+const CYCLE=10, MAREE=150, PREAVIS=45;
+const RES=[['o','Eau'],['v','Vivres'],['f','Ferraille'],['e','Piles']];
+// combattants ; « fort » = classe de créature dominée
+const U=[
+ {id:'eclaireuse',n:'Éclaireuse',pl:'Éclaireuses',atk:2,hp:6,c:{v:10,o:5},fort:'cr'},
+ {id:'garde',n:'Garde',pl:'Gardes',atk:3,hp:12,c:{v:15,f:15,o:5},fort:'ra'},
+ {id:'artificier',n:'Artificier',pl:'Artificiers',atk:6,hp:6,c:{v:15,f:20,e:8},fort:'ca'}];
+// créatures : classe ra = rapide, ca = cuirassée, cr = redoutable ; chacune domine une unité
+const CL={ra:{n:'rapide',fort:2},ca:{n:'cuirassée',fort:0},cr:{n:'redoutable',fort:1}};
+const E={
+ crabe:{n:'Crabe-balise',pl:'Crabes-balises',cl:'ca',atk:3,hp:18},baudroie:{n:'Baudroie',pl:'Baudroies',cl:'cr',atk:5,hp:8},
+ cerf:{n:'Cerf de fer',pl:'Cerfs de fer',cl:'ra',atk:3,hp:6},souche:{n:'Souche',pl:'Souches',cl:'cr',atk:4,hp:9},
+ sanglier:{n:'Laboureur',pl:'Laboureurs',cl:'ca',atk:4,hp:14},criquet:{n:'Criquet',pl:'Criquets',cl:'ra',atk:2,hp:4},
+ chien:{n:'Chien errant',pl:'Chiens errants',cl:'ra',atk:2,hp:5},rat:{n:'Rat chineur',pl:'Rats chineurs',cl:'cr',atk:4,hp:5},
+ bouc:{n:'Bouc de schiste',pl:'Boucs de schiste',cl:'ca',atk:3,hp:16},vautour:{n:'Vautour',pl:'Vautours',cl:'cr',atk:5,hp:6},
+ ours:{n:'Ours-braise',pl:'Ours-braises',cl:'ca',atk:10,hp:60}};
+const BIO={
+ foret:{n:'Forêt',y:{v:2,e:0},s:['foret0','foret2'],e:['cerf','souche']},plaine:{n:'Plaine',y:{v:3},s:['plaine0','plaine3'],e:['criquet','sanglier']},
+ ville:{n:'Ville en ruine',y:{f:3},s:['ville0','ville1'],e:['chien','rat']},village:{n:'Village abandonné',y:{f:1,v:1},s:['village0','village4'],e:['chien','rat']},
+ montagne:{n:'Montagne',y:{f:2,o:1},s:['montagne0','montagne1'],e:['bouc','vautour']},etang:{n:'Eau douce',y:{o:3},s:['etang0','etang2'],e:['criquet','baudroie']},
+ industrie:{n:'Zone industrielle',y:{f:2,e:1},s:['centrale0','centrale1'],e:['rat','chien']},mer:{n:'Bord de mer',y:{v:2,o:1},s:['mer0'],e:['crabe','baudroie']},
+ large:{n:'Pleine mer',y:{},s:['large0'],e:[]}};
+const BK=Object.keys(BIO);
+const B={
+ potager:{n:'Potager',c:{f:20,o:15},t:'+3 vivres par cycle et par niveau',y:{v:3}},
+ citerne:{n:'Citerne',c:{f:25},t:'+3 eau par cycle et par niveau',y:{o:3}},
+ fonderie:{n:'Fonderie',c:{f:25,v:15},t:'+3 ferraille par cycle et par niveau',y:{f:3}},
+ eolienne:{n:'Éolienne',c:{f:35},t:'+2 piles par cycle et par niveau',y:{e:2}},
+ entrepot:{n:'Entrepôt',c:{f:40},t:'+100 de stockage par niveau, limite le pillage'},
+ dortoir:{n:'Dortoir',c:{f:30,v:15},t:'+6 places de combattant par niveau'},
+ entrainement:{n:'Terrain d’entraînement',c:{f:30,v:20},t:'Recrutement −8 % et attaque +5 % par niveau'},
+ atelier:{n:'Atelier',c:{f:35,e:10},t:'Débloque les artificiers, endurance +8 % par niveau'},
+ infirmerie:{n:'Infirmerie',c:{f:25,o:25},t:'Sauve 15 % des blessés et réduit les radiations de 12 % par niveau'},
+ antenne:{n:'Antenne',c:{f:35,e:15},t:'Agir autour d’elle, même de loin, et signaler les caches'},
+ guet:{n:'Tour de guet',c:{f:35},t:'+20 en défense par niveau, +8 pour les zones voisines'},
+ garage:{n:'Garage',c:{f:50,e:20},t:'Portée +1, missions 30 % plus rapides par niveau'}};
+const BASES=[['roulotte','Roulotte'],['caravane','Caravane double essieu'],['bus','Bus aménagé'],['bungalow','Bungalow'],['chalet','Chalet'],['bastion','Bastion']];
+const NMAX=60, forme=l=>Math.min(5,Math.floor(l/10));
+const OBJ=[
+ ['Marchez dans la cendre pour dévoiler une zone',s=>s.n.walk>0],
+ ['Attaquez une zone infestée pour la libérer',s=>s.n.win>0],
+ ['Montez votre base au niveau 2',s=>s.lv>1],
+ ['Construisez une citerne sur une zone libérée',s=>has(s,'citerne')],
+ ['Trouvez une cache en marchant',s=>s.n.cache>0],
+ ['Cartographiez une zone à 70 % à pied',s=>s.n.carto>0],
+ ['Construisez un terrain d’entraînement',s=>has(s,'entrainement')],
+ ['Recrutez 3 combattants',s=>s.n.rec>2],
+ ['Atteignez le niveau 10 : la caravane',s=>s.lv>9],
+ ['Installez une antenne loin de la base',s=>has(s,'antenne')],
+ ['Neutralisez les 3 cratères et leurs ours-braises',s=>s.nests.every(k=>s.hx[k]?.o)]];
+
+/* ---------- Outils ---------- */
+const SPR={"foret0":[0,0,320,400,9,130,311,388],"foret2":[320,0,320,400,9,146,311,388],"plaine0":[640,0,320,400,9,183,311,388],"plaine3":[960,0,320,400,9,194,311,388],"ville0":[1280,0,320,400,9,86,311,388],"ville1":[1600,0,320,400,9,116,311,388],"village0":[1920,0,320,400,9,174,311,388],"village4":[2240,0,320,400,9,186,311,388],"montagne0":[0,400,320,400,9,115,311,388],"montagne1":[320,400,320,400,9,132,311,388],"etang0":[640,400,320,400,9,189,311,388],"etang2":[960,400,320,400,9,149,311,388],"centrale0":[1280,400,320,400,9,100,311,388],"centrale1":[1600,400,320,400,9,113,311,388],"mer0":[1920,400,320,400,9,185,311,388],"mer1":[2240,400,320,400,9,199,311,388],"mer2":[0,800,320,400,9,197,311,388],"mer3":[320,800,320,400,9,187,311,388],"mer4":[640,800,320,400,9,197,311,388],"mer5":[960,800,320,400,9,185,311,388],"large0":[1280,800,320,400,9,199,311,388],"cratere0":[1600,800,320,400,9,183,311,388],"potager":[1920,800,320,400,9,191,311,388],"citerne":[2240,800,320,400,9,129,311,388],"fonderie":[0,1200,320,400,9,24,311,388],"eolienne":[320,1200,320,400,9,94,311,388],"atelier":[640,1200,320,400,9,99,311,388],"antenne":[960,1200,320,400,9,83,311,388],"guet":[1280,1200,320,400,9,92,311,388],"entrepot":[1600,1200,320,400,9,160,311,388],"dortoir":[1920,1200,320,400,9,147,311,388],"entrainement":[2240,1200,320,400,9,180,311,388],"infirmerie":[0,1600,320,400,9,188,311,388],"garage":[320,1600,320,400,9,152,311,388],"roulotte":[640,1600,320,400,9,172,311,388],"caravane":[960,1600,320,400,9,168,311,388],"bus":[1280,1600,320,400,9,137,311,388],"bungalow":[1600,1600,320,400,9,154,311,388],"chalet":[1920,1600,320,400,9,82,311,388],"bastion":[2240,1600,320,400,9,65,311,388],"baudroie":[0,2000,320,320,3,24,315,296],"crabe":[320,2000,320,320,17,6,303,315],"cerf":[640,2000,320,320,61,6,259,316],"souche":[960,2000,320,320,18,6,301,314],"sanglier":[1280,2000,320,320,6,8,314,313],"criquet":[1600,2000,320,320,6,21,317,297],"chien":[1920,2000,320,320,23,6,297,314],"rat":[2240,2000,320,320,37,6,284,315],"bouc":[0,2320,320,320,60,6,260,314],"vautour":[320,2320,320,320,5,77,314,244],"ours":[640,2320,320,320,42,6,279,314],"eclaireuse":[960,2320,320,320,87,6,233,315],"garde":[1280,2320,320,320,76,6,245,314],"artificier":[1600,2320,320,320,90,6,229,314],"mecano":[1920,2320,320,320,68,6,252,314],"doyenne":[2240,2320,320,320,92,6,228,315]};
+const $=i=>document.getElementById(i), R3=Math.sqrt(3);
+const has=(s,b)=>Object.values(s.hx).some(h=>h.o&&h.b===b);
+const rnd=(q,r,s)=>{let h=(Math.imul(q,374761393)^Math.imul(r,668265263)^Math.imul(s,1274126177))|0;h=Math.imul(h^h>>>13,1274126177);h=Math.imul(h^h>>>15,2246822519);return((h^h>>>16)>>>0)/4294967296};
+const K=(q,r)=>q+','+r, Q=k=>k.split(',').map(Number);
+const ctr=(q,r)=>({x:HEX*1.5*q,y:HEX*R3*(r+q/2)});           // hexagones à plat
+const at=(x,y)=>{const a=2/3*x/HEX,b=(R3/3*y-x/3)/HEX,c=-a-b;let q=Math.round(a),r=Math.round(b),s=Math.round(c);const d=Math.abs(q-a),e=Math.abs(r-b),f=Math.abs(s-c);if(d>e&&d>f)q=-r-s;else if(e>f)r=-q-s;return[q+0,r+0]};
+const dist=(a,b)=>{const q=a[0]-b[0],r=a[1]-b[1];return(Math.abs(q)+Math.abs(r)+Math.abs(q+r))/2};
+const DIR=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
+const TR=6378137, merc=(lat,lon)=>({x:lon*111319.4908,y:-Math.log(Math.tan(Math.PI/4+lat*Math.PI/360))*TR});
+const ll=(x,y)=>[(2*Math.atan(Math.exp(-y/TR))-Math.PI/2)*180/Math.PI,x/111319.4908];
+const sum=a=>a.reduce((x,y)=>x+y,0), pl=(n,s)=>n+' '+s+(n>1?'s':'');
+const rm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const FIN=[];for(let q=-6;q<7;q++)for(let r=-6;r<7;r++){const x=HEX/5*1.5*q,y=HEX/5*R3*(r+q/2),c=at(x+.013,y+.007);if(!c[0]&&!c[1])FIN.push([x,y])}
+const TOUT=2**FIN.length-1,bits=n=>{let c=0;n=n||0;while(n){n&=n-1;c++}return c},pct=h=>Math.round(bits(h.f)/FIN.length*100);
+
+/* ---------- Biomes : OpenStreetMap en GPS réel, monde inventé en mode simulé ---------- */
+let S,mode='sim',tab='zone',sel=null,army=[0,0,0],cam={x:0,y:0,z:.4},follow=true,walk=null,gpsId=null,toastT=0;
+const bruit=(x,y,s)=>{const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,u=f*f*(3-2*f),v=g*g*(3-2*g);return(rnd(i,j,s)*(1-u)+rnd(i+1,j,s)*u)*(1-v)+(rnd(i,j+1,s)*(1-u)+rnd(i+1,j+1,s)*u)*v};
+let bc={},bm='';
+function invente(q,r){const x=q*1.5,y=R3*(r+q/2),d=dist([q,r],S.hq),t=Math.min(1,Math.max(0,(d-2)/3)),e=.5+(bruit(x/6.5,y/6.5,7)*1.15-.575)*t,m=bruit(x/4.2+40,y/4.2,8),h=rnd(q,r,3);
+  if(e<.24)return'large';if(e<.33)return'mer';if(e>.72)return'montagne';
+  if(h<.07)return'etang';if(h<.13)return'industrie';
+  return m<.33?'plaine':m<.52?'foret':m<.62?'village':m<.76?'ville':h<.6?'foret':'plaine'}
+function biome(k){const sg=mode+S.hq;if(bm!==sg){bc={};bm=sg}if(bc[k])return bc[k];const[q,r]=Q(k);let b;
+  if(mode==='gps'){const o=S.osm[k];if(o===undefined)return'plaine';b=BK[o]}else b=invente(q,r);return bc[k]=b}
+const sprite=(k,b)=>{const[q,r]=Q(k);if(b!=='mer'){const s=BIO[b].s;return s[Math.floor(rnd(q,r,17)*s.length)]}
+  let x=0,y=0;DIR.forEach(d=>{const w=biome(K(q+d[0],r+d[1]));const c=ctr(...d),g=w==='large'?3:w==='mer'?0:-1;x+=c.x*g;y+=c.y*g});
+  const a=x||y?Math.atan2(y,x)*180/Math.PI:120;return'mer'+((Math.round((120-a)/60)%6+6)%6)};
+/* lecture d'OpenStreetMap par carrés d'environ 1,5 km, gardés en mémoire */
+const CARRE=2400, OVERPASS='https://overpass-api.de/api/interpreter', RELIEF='https://api.open-meteo.com/v1/elevation';
+const classe=t=>{const l=t.landuse,n=t.natural;
+  if(n==='water'||l==='reservoir'||l==='basin'||n==='wetland')return'etang';
+  if(n==='wood'||l==='forest')return'foret';
+  if(/^(bare_rock|scree|rock|cliff)$/.test(n))return'montagne';
+  if(/^(beach|sand|shingle)$/.test(n))return'mer';
+  if(/^(industrial|port|railway|quarry|landfill)$/.test(l)||/^(substation|plant)$/.test(t.power))return'industrie';
+  if(/^(commercial|retail)$/.test(l))return'ville';
+  if(l==='residential'||l==='farmyard')return'bati';
+  if(l||n||t.leisure)return'plaine';return null};
+const dedans=(x,y,P)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
+const segD=(x,y,a,b)=>{const u=b[0]-a[0],v=b[1]-a[1],L=u*u+v*v||1,t=Math.max(0,Math.min(1,((x-a[0])*u+(y-a[1])*v)/L));return{d:Math.hypot(x-a[0]-u*t,y-a[1]-v*t),c:(u*(y-a[1])-v*(x-a[0]))/Math.sqrt(L)}};
+function lireOSM(js,cx,cy,alt){
+  const pg=g=>g.map(p=>{const m=merc(p.lat,p.lon);return[m.x,m.y]}),A=[],cote=[],fal=[],riv=[];let villes=[];
+  const ajoute=(c,rings,t)=>{const bb=[1e12,1e12,-1e12,-1e12];rings.flat().forEach(p=>{bb[0]=Math.min(bb[0],p[0]);bb[1]=Math.min(bb[1],p[1]);bb[2]=Math.max(bb[2],p[0]);bb[3]=Math.max(bb[3],p[1])});A.push({c,rings,bb,s:(bb[2]-bb[0])*(bb[3]-bb[1])})};
+  for(const e of js.elements||[]){const t=e.tags||{};
+    if(e.type==='node'){if(/^(city|town)$/.test(t.place)){const m=merc(e.lat,e.lon);villes.push([m.x,m.y,t.place==='city'?9000:2500])}continue}
+    if(e.type==='way'&&e.geometry){const g=pg(e.geometry.filter(Boolean));if(g.length<2)continue;if(t.natural==='coastline')cote.push(g);else if(t.natural==='cliff')fal.push(g);else if(t.waterway)riv.push(g);else{const c=classe(t);if(c)ajoute(c,[g])}}
+    if(e.type==='relation'&&e.members){const c=classe(t);if(!c)continue;const w=e.members.filter(m=>m.geometry&&m.role!=='inner').map(m=>pg(m.geometry.filter(Boolean))).filter(g=>g.length>1),rings=[];
+      while(w.length){let r=w.pop(),ok=true;const eq=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.5;while(ok&&!eq(r[0],r.at(-1))){ok=false;for(let i=0;i<w.length;i++){const g=w[i];if(eq(r.at(-1),g[0]))r=r.concat(g.slice(1));else if(eq(r.at(-1),g.at(-1)))r=r.concat([...g].reverse().slice(1));else continue;w.splice(i,1);ok=true;break}}if(r.length>3)rings.push(r)}
+      if(rings.length)ajoute(c,rings)}}
+  A.sort((a,b)=>a.s-b.s); // le plus petit polygone est le plus précis
+  const touche=(x,y,L,D)=>L.some(g=>{for(let i=1;i<g.length;i++)if(segD(x,y,g[i-1],g[i]).d<D)return true;return false});
+  const mer=(x,y)=>{let m={d:1e12,c:0};for(const g of cote)for(let i=1;i<g.length;i++){const s=segD(x,y,g[i-1],g[i]);if(s.d<m.d-.01||Math.abs(s.d-m.d)<=.01&&Math.abs(s.c)>Math.abs(m.c))m=s}return m.c>0}; // la mer est à droite du trait de côte
+  const out={},c0=at(cx*CARRE,cy*CARRE),n=14;
+  for(let q=c0[0]-n;q<=c0[0]+n;q++)for(let r=c0[1]-n*2;r<=c0[1]+n*2;r++){const c=ctr(q,r);if(Math.floor(c.x/CARRE)!==cx||Math.floor(c.y/CARRE)!==cy)continue;
+    const v={};for(let i=0;i<7;i++){const a=i*Math.PI/3,x=c.x+(i?Math.cos(a)*HEX*.55:0),y=c.y+(i?Math.sin(a)*HEX*.55:0),p=A.find(p=>x>=p.bb[0]&&x<=p.bb[2]&&y>=p.bb[1]&&y<=p.bb[3]&&p.rings.some(g=>dedans(x,y,g)));const b=p?p.c:'rien';v[b]=(v[b]||0)+(i?1:1.5)}
+    let b=Object.entries(v).sort((a,b)=>b[1]-a[1])[0][0];const surCote=cote.length&&touche(c.x,c.y,cote,HEX*.8);
+    if(b==='rien'&&(v.bati||0)>=2)b='bati';
+    if(b==='bati')b=villes.some(w=>Math.hypot(w[0]-c.x,w[1]-c.y)<w[2])?'ville':'village';
+    if(surCote)b=b==='industrie'?'industrie':fal.length&&touche(c.x,c.y,fal,HEX*.8)&&rnd(q,r,5)<.5?'montagne':'mer';
+    else if(cote.length&&mer(c.x,c.y)&&(b==='rien'||b==='etang'||b==='plaine'))b='large';
+    else if(fal.length&&touche(c.x,c.y,fal,HEX*.6))b='montagne';
+    else if((b==='rien'||b==='plaine')&&riv.length&&touche(c.x,c.y,riv,HEX*.4))b='etang';
+    if((b==='rien'||b==='plaine')&&alt?.length){let m=[1e12,0];alt.forEach(a=>{const d=Math.hypot(a[0]-c.x,a[1]-c.y);if(d<m[0])m=[d,a[2]]});if(m[1]>=900)b='montagne'}
+    out[K(q,r)]=BK.indexOf(b==='rien'?'plaine':b)}
+  return out}
+let enCours=false,attente=0,avisOSM=false;
+async function carte(){ // charge le carré où l'on se trouve, puis ceux dont on approche
+  if(mode!=='gps'||enCours||Date.now()<attente)return;const px=S.p.x/CARRE,py=S.p.y/CARRE,L=[[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].map(d=>[Math.floor(px)+d[0],Math.floor(py)+d[1]]).filter(([x,y])=>Math.hypot(Math.max(x-px,0,px-x-1),Math.max(y-py,0,py-y-1))<.35);
+  const c=L.find(([x,y])=>!S.ch[x+','+y]);if(!c)return;enCours=true;const[cx,cy]=c,partie=S;
+  try{const[la1,lo0]=ll(cx*CARRE-250,cy*CARRE-250),[la0,lo1]=ll((cx+1)*CARRE+250,(cy+1)*CARRE+250),bb=[la0,lo0,la1,lo1].map(v=>v.toFixed(4)).join(','),mi=ll((cx+.5)*CARRE,(cy+.5)*CARRE).map(v=>v.toFixed(3)).join(',');
+    const q=`[out:json][timeout:25];(wr["landuse"](${bb});wr["natural"~"^(wood|scrub|heath|grassland|beach|sand|shingle|bare_rock|scree|rock|cliff|water|wetland|coastline)$"](${bb});wr["power"~"^(substation|plant)$"](${bb});way["waterway"~"^(river|canal)$"](${bb});node["place"~"^(city|town)$"](around:7000,${mi}););out geom;`;
+    const r=await fetch(OVERPASS,{method:'POST',body:new URLSearchParams({data:q})});if(!r.ok)throw Error(r.status);const js=await r.json();
+    let alt=[];try{const g=[];for(let i=0;i<6;i++)for(let j=0;j<6;j++)g.push([(cx+(i+.5)/6)*CARRE,(cy+(j+.5)/6)*CARRE]);const L=g.map(p=>ll(...p)),a=await(await fetch(`${RELIEF}?latitude=${L.map(p=>p[0].toFixed(3))}&longitude=${L.map(p=>p[1].toFixed(3))}`)).json();alt=g.map((p,i)=>[...p,a.elevation[i]])}catch{}
+    const o=lireOSM(js,cx,cy,alt);if(partie!==S)return;
+    for(const k in o){S.osm[k]=o[k];const h=S.hx[k];if(h&&!h.o&&h.en&&!S.nests.includes(k))delete h.en}
+    S.osm[K(...S.hq)]??=1;S.ch[cx+','+cy]=1;bc={};deplaceNids();
+    if(!avisOSM){avisOSM=true;dire('Terrain réel chargé autour de vous.')}ui();save();attente=Date.now()+2500}
+  catch{attente=Date.now()+45000;dire('Terrain réel indisponible pour l’instant, nouvel essai dans une minute.')}
+  finally{enCours=false}}
+function deplaceNids(){S.nests=S.nests.map((n,i)=>{if(S.hx[n]?.o||biome(n)!=='large')return n;const a=Q(n);for(let d=1;d<9;d++)for(let q=-d;q<=d;q++)for(let r=-d;r<=d;r++){const k=K(a[0]+q,a[1]+r);if(dist(a,Q(k))!==d||S.nests.includes(k)||S.hx[k]?.o||dist(Q(k),S.hq)<4||mode==='gps'&&S.osm[k]===undefined||biome(k)==='large')continue;const h=S.hx[n];delete S.hx[n];S.hx[k]={...S.hx[k],k:1,en:h?.en||nid(i)};return k}return n})}
+
+/* ---------- Partie ---------- */
+const key=()=>'friche-'+mode;
+const nid=i=>[['ours',1+i],[['chien','souche','baudroie'][i],6+i*2]];
+function neuf(p){
+  const hq=at(p.x,p.y),s={v:3,hq,p:{...p},res:{o:80,v:90,f:90,e:30},tr:[4,7,3],hx:{},nests:[],mi:[],tide:null,nt:MAREE,t:0,cy:0,ob:0,lv:1,osm:{},ch:{},dose:0,km:0,n:{scout:0,win:0,walk:0,rec:0,cache:0,carto:0},log:[],last:Date.now()};
+  s.hx[K(...hq)]={k:1,o:1,b:'hq',f:TOUT};
+  const a0=Math.floor(rnd(hq[0],hq[1],11)*6);
+  [5,6,8].forEach((d,i)=>{const v=DIR[(a0+i*2)%6],w=DIR[(a0+i*2+1)%6],k=K(hq[0]+v[0]*(d-1)+w[0],hq[1]+v[1]*(d-1)+w[1]);s.nests.push(k);s.hx[k]={k:1,en:nid(i)}});
+  const o=S;S=s;deplaceNids();S=o;return s;
+}
+function convertir(s){ // anciennes parties : la carte a changé, on garde réserves, troupes et progrès
+  if(s?.v===3)return s;if(!s?.res||!s.hq)return null;
+  const [q,r]=s.hq,c={x:HEX*R3*(q+r/2),y:HEX*1.5*r},n=neuf(c),z=Object.values(s.hx||{}).filter(h=>h.o).length-1+sum(Object.values(s.mod||{}));
+  n.lv=Math.max(1,Math.min(20,1+z));n.tr=s.tr.map((t,i)=>Math.max(t,n.tr[i]));for(const i in n.res)n.res[i]=Math.max(n.res[i],Math.floor(s.res[i]||0));n.km=s.km||0;
+  n.avis='La carte a été redessinée. Vos réserves, vos troupes et vos progrès ont été convertis en niveaux de base.';return n}
+function save(){S.last=Date.now();try{localStorage.setItem(key(),JSON.stringify(S))}catch{}}
+function load(){try{return convertir(JSON.parse(localStorage.getItem(key())))}catch{}return null}
+const H=k=>S.hx[k]||(S.hx[k]={});
+const N=b=>{let n=0;for(const k in S.hx){const h=S.hx[k];if(h.o&&h.b===b)n+=h.l||1}return n};
+const libres=()=>Object.values(S.hx).filter(h=>h.o).length-1;
+const nbat=()=>Object.values(S.hx).filter(h=>h.o&&h.b&&h.b!=='hq').length, maxBat=()=>2+Math.floor(S.lv/2), maxNiv=()=>1+Math.floor(S.lv/5);
+const cap=()=>200+10*S.lv+15*libres()+100*N('entrepot'), places=()=>14+Math.floor(S.lv/2)+6*N('dortoir');
+const monde=()=>sum(S.tr)+sum(Object.values(S.hx).map(h=>h.g||0))+sum(S.mi.map(m=>m.t==='scout'?1:sum(m.tr)));
+const rab=(c,x)=>Object.fromEntries(Object.entries(c).map(([r,n])=>[r,Math.ceil(n*x)]));
+const coutU=i=>rab(U[i].c,1-Math.min(.5,.08*N('entrainement'))), coutB=(b,l)=>rab(B[b].c,1+l*1.1);
+const coutN=()=>{const l=S.lv,g=(l+1)%10===0?2:1;return rab({f:20+l*7,v:10+l*4,...(l>4?{o:l*3}:{}),...(l>8?{e:l*2}:{})},g)}, zonesN=()=>Math.floor((S.lv+1)/4);
+const portee1=()=>2+Math.min(2,N('garage'))+(S.lv>=30?1:0);
+const portee=k=>{const a=Q(k);if(S.dose<100&&dist(a,at(S.p.x,S.p.y))<=portee1()||dist(a,S.hq)<=1+forme(S.lv)/2)return true;return Object.entries(S.hx).some(([j,h])=>h.o&&h.b==='antenne'&&dist(a,Q(j))<=1+(h.l||1))};
+function ens(k){const h=H(k);if(h.o)return[];if(!h.en){const[q,r]=Q(k),d=dist([q,r],S.hq),L=BIO[biome(k)].e;if(!L.length)return[];
+  const b=3.5+d*2.3+rnd(q,r,21)*4,i=rnd(q,r,22)<.5?0:1,w=e=>Math.sqrt(10/(E[e].atk*E[e].hp));h.en=[[L[i],Math.max(1,Math.round(b*w(L[i])))]];const s=Math.round(b*.45*w(L[1-i]));if(d>1&&s)h.en.push([L[1-i],s])}return h.en}
+const paye=c=>Object.entries(c).every(([r,n])=>S.res[r]>=n);
+const mot=(n,r)=>{const w=RES.find(x=>x[0]===r)[1].toLowerCase();return n+' '+(n<2&&r!=='f'&&r!=='o'?w.slice(0,-1):w)};
+const prix=c=>Object.entries(c).filter(e=>e[1]).map(([r,n])=>mot(n,r)).join(', ');
+const prixI=c=>Object.entries(c).map(([r,n])=>`<span class="px">${n}${icon(r)}</span>`).join('');
+const debit=c=>{for(const r in c)S.res[r]-=c[r]};
+const gain=g=>{for(const r in g)S.res[r]=Math.max(S.res[r],Math.min(cap(),S.res[r]+g[r]))};
+function dire(t,big){S?.log.unshift({t,at:Math.floor(S.t)});if(S)S.log.length=Math.min(S.log.length,30);$('toast').textContent=t;$('toast').hidden=false;toastT=big?7:4}
+function yields(k,h){const y={},add=(o,x=1)=>{for(const i in o)if(o[i])y[i]=(y[i]||0)+o[i]*x};if(h.b==='hq'){const n=2+Math.floor(S.lv/3);add({o:n,v:n,f:n,e:1+Math.floor(S.lv/6)})}else{const b=BIO[biome(k)].y;add(b);if(h.m)add({[Object.keys(b)[0]||'f']:1});if(h.b&&B[h.b].y)add(B[h.b].y,h.l||1)}return y}
+function prod(){const t={o:0,v:0,f:0,e:0};for(const k in S.hx)if(S.hx[k].o){const y=yields(k,S.hx[k]);for(const r in y)t[r]+=y[r]}return t}
+const defense=k=>{const h=H(k),a=Q(k);let d=(h.b==='hq'?30+3*S.lv:8)+(h.g||0)*9+(h.b==='guet'?20*(h.l||1):0);DIR.forEach(v=>{const n=S.hx[K(a[0]+v[0],a[1]+v[1])];if(n?.o&&n.b==='guet')d+=8*(n.l||1)});return d};
+const cache=k=>{const[q,r]=Q(k);if(rnd(q,r,81)>.5||k===K(...S.hq)||biome(k)==='large')return null;const a=rnd(q,r,82)*6.28,d=(.25+rnd(q,r,83)*.45)*HEX,c=ctr(q,r);return{x:c.x+Math.cos(a)*d,y:c.y+Math.sin(a)*d}};
+const rad=k=>{const a=Q(k),h=S.hx[k];if(!dist(a,S.hq))return 0;let m=!h?.o&&rnd(a[0],a[1],91)<.08?1:0;for(const n of S.nests)if(!S.hx[n]?.o)m=Math.max(m,3-dist(a,Q(n)));return m};
+const reel=()=>1/Math.cosh(S.p.y/TR);
+
+function combat(tr,en,alea=()=>1){
+  const ka=1+.05*N('entrainement'),kh=1+.08*N('atelier'),X=U.map(u=>({atk:u.atk*ka,hp:u.hp*kh,fort:u.fort,cl:null})),Y=en.map(([e])=>({...E[e],fort:CL[E[e].cl].fort}));
+  const a=tr.map((n,i)=>n*X[i].hp),b=en.map(([,n],i)=>n*Y[i].hp);
+  for(let t=0;t<120&&sum(a)>0&&sum(b)>0;t++){
+    const hit=(x,P,y,bon)=>{const T=sum(y);return y.map((h,j)=>T?sum(x.map((p,i)=>Math.ceil(p/P[i].hp-1e-9)*P[i].atk*(bon(i,j)?1.8:1)))*h/T*.3*alea():0)};
+    const db=hit(a,X,b,(i,j)=>X[i].fort===Y[j].cl),da=hit(b,Y,a,(i,j)=>Y[i].fort===j);
+    a.forEach((v,i)=>a[i]=Math.max(0,v-da[i]));b.forEach((v,i)=>b[i]=Math.max(0,v-db[i]))}
+  return{win:sum(b)<=0&&sum(a)>0,tr:a.map((h,i)=>Math.ceil(h/X[i].hp-1e-9)),en:b.map((h,i)=>[en[i][0],Math.ceil(h/Y[i].hp-1e-9)]).filter(e=>e[1])};
+}
+function liberer(k){const h=H(k),nd=S.nests.includes(k);h.o=1;h.k=1;h.g=0;delete h.en;delete h.b;delete h.l;S.n.win++;
+  const y=BIO[biome(k)].y,g={v:8,f:12};for(const i in y)if(y[i])g[i]=(g[i]||0)+y[i]*8;if(nd){for(const r of['o','v','f','e'])g[r]=(g[r]||0)+60}gain(g);return g}
+function arrive(m){
+  const h=H(m.k),nom=BIO[biome(m.k)].n.toLowerCase();
+  if(m.t==='scout'){h.k=1;ens(m.k);S.tr[0]++;S.n.scout++;dire(`Éclaireuse de retour : ${nom}.`)}
+  else if(h.o){m.tr.forEach((n,i)=>S.tr[i]+=n);dire('Zone déjà libérée, la troupe rentre.')}
+  else{const f=combat(m.tr,ens(m.k),()=>.85+Math.random()*.3),sv=Math.min(.6,.15*N('infirmerie'));let morts=0;f.tr.forEach((n,i)=>{const p=m.tr[i]-n,s=Math.round(p*sv);morts+=p-s;S.tr[i]+=n+s});
+    if(f.win){const nd=S.nests.includes(m.k),g=liberer(m.k);dire(`${nd?'Cratère neutralisé':'Zone libérée'} : ${nom}. ${morts?pl(morts,'perte'):'Aucune perte'}. Butin : ${prix(g)}.`,1)}
+    else{h.en=f.en;h.k=1;dire(`Attaque repoussée : ${pl(morts,'combattant')} hors de combat. L’ennemi reste affaibli.`,1)}}
+  ui();
+}
+function maree(){
+  if(S.tide){if(S.t>=S.tide.at){const{k,pw}=S.tide,h=H(k),d=defense(k);S.tide=null;S.nt=S.t+MAREE;if(!h.o)return;
+      if(d>=pw){const p=Math.min(h.g||0,Math.floor((h.g||0)*pw/d*.35));h.g=(h.g||0)-p;dire(`Horde repoussée ! ${p?pl(p,'garde')+' hors de combat.':'Aucune perte.'}`,1)}
+      else if(h.b==='hq'){const p=Math.max(.1,.4-.05*N('entrepot'));for(const r in S.res)S.res[r]=Math.floor(S.res[r]*(1-p));h.g=0;dire(`La base a été pillée : ${Math.round(p*100)} % des réserves perdues.`,1)}
+      else{S.hx[k]={k:1,f:h.f,m:h.m,c:h.c};dire('Zone perdue : la horde l’a submergée. Reprenez-la !',1)}
+      ui()}return}
+  if(S.win)return;
+  if(S.t>=S.nt){const o=Object.keys(S.hx).filter(k=>S.hx[k].o);if(o.length<4){S.nt=S.t+30;return}
+    const c=o.filter(k=>(S.hx[k].b!=='hq'||o.length>6&&Math.random()<.3)&&DIR.some(d=>{const a=Q(k),n=K(a[0]+d[0],a[1]+d[1]);return!S.hx[n]?.o&&biome(n)!=='large'}));if(!c.length){S.nt=S.t+60;return}
+    const k=c[Math.floor(Math.random()*c.length)];S.tide={k,at:S.t+PREAVIS,pw:Math.round(12+o.length*2.2+Math.random()*8)};dire('Une horde approche !',1);ui()}
+}
+function entre(){ // dissipe la cendre autour du joueur
+  const me=at(S.p.x,S.p.y);let neuve=false;
+  for(const d of[[0,0],...DIR]){const q=me[0]+d[0],r=me[1]+d[1],k=K(q,r),c=ctr(q,r),h=S.hx[k];let f=h?.f||0;
+    FIN.forEach((o,i)=>{if(Math.hypot(c.x+o[0]-S.p.x,c.y+o[1]-S.p.y)<VUE)f|=1<<i});
+    if(f!==(h?.f||0)){const z=H(k),nom=BIO[biome(k)].n.toLowerCase();z.f=f;const n=bits(f);
+      if(!z.k&&n>=7){z.k=1;ens(k);S.n.walk++;neuve=true;dire(`Zone dévoilée : ${nom}${rad(k)?', radioactive':''}.`)}
+      if(!z.m&&n>=FIN.length*.7&&z.b!=='hq'){z.m=1;S.n.carto++;const g={v:10,f:10,e:5};gain(g);neuve=true;dire(`Zone cartographiée ! +1 de production, trouvé : ${prix(g)}.`)}}
+    const o=cache(k);if(o&&H(k).c!==2){const L=Math.hypot(o.x-S.p.x,o.y-S.p.y);if(L<VUE)H(k).c=1;
+      if(L<PRISE&&S.dose<100){H(k).c=2;S.n.cache++;const g={f:15+Math.floor(rnd(q,r,84)*20)};g[['o','v','e'][Math.floor(rnd(q,r,85)*3)]]=15+Math.floor(rnd(q,r,86)*20);gain(g);neuve=true;dire(`Cache trouvée : ${prix(g)}.`,1)}}}
+  const k=K(...me);if(entre.k!==k){entre.k=k;neuve=true}if(neuve)ui();
+}
+function pas(x,y){
+  const d=Math.hypot(x-S.p.x,y-S.p.y);S.p={x,y};S.km+=d*reel()/1000;
+  const r=rad(K(...at(x,y))),av=S.dose;if(r)S.dose=Math.min(100,S.dose+r*d*.032*(1-Math.min(.7,.12*N('infirmerie'))));
+  if(av<100&&S.dose>=100){dire('Dose maximale ! Rentrez à la base : plus de butin ni d’ordres à distance.',1);ui()}
+  entre();
+}
+const touches=new Set();
+function tick(dt){
+  S.t+=dt;
+  if(touches.size&&mode==='sim'){let x=0,y=0;if(touches.has('ArrowRight'))x++;if(touches.has('ArrowLeft'))x--;if(touches.has('ArrowDown'))y++;if(touches.has('ArrowUp'))y--;const n=Math.hypot(x,y);if(n){walk=null;follow=true;pas(S.p.x+x/n*MARCHE*dt,S.p.y+y/n*MARCHE*dt)}}
+  else if(walk){const dx=walk.x-S.p.x,dy=walk.y-S.p.y,d=Math.hypot(dx,dy),v=mode==='gps'?d*Math.min(1,dt*3):MARCHE*dt;if(d<=v||d<.5){const w=walk;walk=null;pas(w.x,w.y);ui()}else pas(S.p.x+dx/d*v,S.p.y+dy/d*v)}
+  const ici=K(...at(S.p.x,S.p.y));if(S.dose>0&&!rad(ici)){const b=S.dose;S.dose=Math.max(0,S.dose-dt*(ici===K(...S.hq)?12:.3));if(b>=100&&S.dose<100)ui()}
+  for(const m of[...S.mi])if(S.t>=m.t1){S.mi.splice(S.mi.indexOf(m),1);arrive(m)}
+  S.cy+=dt;while(S.cy>=CYCLE){S.cy-=CYCLE;gain(prod());ui()}
+  maree();
+  let done=false;while(S.ob<OBJ.length&&OBJ[S.ob][1](S)){S.ob++;done=true;gain({o:20,v:20,f:25,e:10})}
+  if(done){if(S.ob>=OBJ.length&&!S.win){S.win=1;S.tide=null;dire('Les trois cratères sont neutralisés. La région redevient habitable !',1)}else dire('Objectif atteint : +20 eau, +20 vivres, +25 ferraille, +10 piles.');ui()}
+}
+
+/* ---------- Images ---------- */
+const AT=new Image();AT.src='sprites.webp';
+const sp=(n,w,cl='')=>{const[x,y,,,l,t,r,b]=SPR[n],z=Math.min(w/(r-l),w*(cl?.8:1)/(b-t)),q=v=>Math.round(v*100)/100;return`<span class="sp ${cl}" style="width:${q((r-l)*z)}px;height:${q((b-t)*z)}px;background-size:${q(2560*z)}px auto;background-position:${q(-(x+l)*z)}px ${q(-(y+t)*z)}px;margin-inline:${q((w-(r-l)*z)/2)}px"></span>`};
+const P=(c,pts,f)=>{c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.closePath();c.fillStyle=f;c.fill()};
+const O=(c,x,y,a,b,f)=>{c.beginPath();c.ellipse(x,y,a,b,0,0,7);c.fillStyle=f;c.fill()};
+const L=(c,pts,w,f)=>{c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.lineWidth=w;c.strokeStyle=f;c.lineCap=c.lineJoin='round';c.stroke()};
+const D={
+ caisse(c,t=0){O(c,0,0,13,4,'#0004');P(c,[[-11,0],[11,0],[11,-14],[-11,-14]],'#c98a45');P(c,[[-13,-13],[13,-13],[11,-18],[-11,-18]],'#e9b565');L(c,[[-11,0],[11,-13]],2,'#8a5a2b');O(c,9,-22,2+Math.sin(t*5),2+Math.sin(t*5),'#fff')},
+ o(c){c.beginPath();c.moveTo(0,-32);c.bezierCurveTo(16,-14,12,0,0,0);c.bezierCurveTo(-12,0,-16,-14,0,-32);c.fillStyle='#62bfd4';c.fill();O(c,-4,-9,2.5,5,'#d8f4fa')},
+ v(c){P(c,[[-10,0],[10,0],[10,-26],[-10,-26]],'#e2603c');P(c,[[-10,-8],[10,-8],[10,-19],[-10,-19]],'#fff');O(c,0,-26,10,4,'#dccdc6');O(c,0,-13,4,4,'#6f9c52')},
+ f(c){c.save();c.translate(0,-16);for(let i=0;i<6;i++){c.rotate(Math.PI/3);P(c,[[-4,-15],[4,-15],[5,0],[-5,0]],'#c9bdb6')}O(c,0,0,10,10,'#c9bdb6');O(c,0,0,4.5,4.5,'#33262a');c.restore()},
+ e(c){P(c,[[-8,0],[8,0],[8,-26],[-8,-26]],'#dbe37e');P(c,[[-4,-26],[4,-26],[4,-31],[-4,-31]],'#fff');P(c,[[2,-22],[-5,-11],[0,-11],[-2,-4],[5,-15],[0,-15]],'#33262a')}};
+const ico={},icon=n=>{if(!ico[n]){const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d');x.translate(48,90);x.scale(2.4,2.4);D[n](x,.4);ico[n]=c.toDataURL()}return`<img src="${ico[n]}" alt="">`};
+const puff=(a,b)=>{const c=document.createElement('canvas');c.width=128;c.height=96;const x=c.getContext('2d');[[42,56,42],[86,56,42],[64,44,44]].forEach(([u,v,r])=>{const d=x.createRadialGradient(u,v-6,0,u,v,r);d.addColorStop(0,a);d.addColorStop(.45,b+'e0');d.addColorStop(1,b+'00');x.fillStyle=d;x.fillRect(0,0,128,96)});return c};
+const PF=puff('#c4bab0','#b8ada2'),PN=puff('#e2dad0','#d6cdc3');
+
+/* ---------- Affichage de la carte ---------- */
+const cv=$('c'),g=cv.getContext('2d'),TILT=.6131;let W=0,Hh=0,ox=0,oy=0;
+function size(){const d=Math.min(2,devicePixelRatio||1);W=innerWidth;Hh=innerHeight;cv.width=W*d;cv.height=Hh*d;g.setTransform(d,0,0,d,0,0);g.imageSmoothingQuality='high'}
+const scr=p=>[(p.x-cam.x)*cam.z+ox,(p.y-cam.y)*cam.z*TILT+oy];
+const inv=(x,y)=>({x:(x-ox)/cam.z+cam.x,y:(y-oy)/cam.z/TILT+cam.y});
+const put=(n,x,y,s,t)=>{g.save();g.translate(x,y);g.scale(s,s);D[n](g,t);g.restore()};
+const dalle=(n,x,y,s)=>{const[a,b,w,h]=SPR[n],W2=s*2.12,H2=W2*h/w;g.drawImage(AT,a,b,w,h,x-W2/2,y-H2*.6981,W2,H2)};
+const perso=(n,x,y,w)=>{const[a,b,p,h]=SPR[n];O(g,x,y,w*.3,w*.09,'#0005');g.drawImage(AT,a,b,p,h,x-w/2,y-w*.97,w,w)};
+const coin=(x,y,s,i)=>[x+Math.cos(i*Math.PI/3)*s,y+Math.sin(i*Math.PI/3)*s*TILT];
+function hexPath(x,y,s){g.beginPath();for(let i=0;i<6;i++)g.lineTo(...coin(x,y,s,i));g.closePath()}
+function draw(t){
+  const wide=W>=800,sh=$('side').offsetHeight;ox=wide?(W-370)/2:W/2;oy=wide?Hh/2+30:(Hh-sh)/2+44;
+  if(follow){cam.x+=(S.p.x-cam.x)*.12;cam.y+=(S.p.y-cam.y)*.12}
+  g.fillStyle='#a79c91';g.fillRect(0,0,W,Hh);
+  const s=HEX*cam.z,u=s/62,a=inv(0,0),b=inv(W,Hh+150*u),me=at(S.p.x,S.p.y),vis=[],near0=portee1();
+  for(let q=Math.floor(a.x/HEX/1.5)-1;q<=Math.ceil(b.x/HEX/1.5)+1;q++)for(let r=Math.floor(a.y/HEX/R3-q/2)-1,r1=Math.ceil(b.y/HEX/R3-q/2)+1;r<=r1;r++){const k=K(q,r),h=S.hx[k]||{},[x,y]=scr(ctr(q,r));vis.push({q,r,k,h,x,y,nid:S.nests.includes(k)&&!h.o})}
+  vis.sort((m,n)=>m.y-n.y||m.x-n.x);const pret=AT.complete&&AT.naturalWidth;
+  for(const{q,r,k,h,x,y,nid}of vis){const near=dist([q,r],me)<=near0,vu=h.k||h.f;
+    if(vu&&pret){const b=biome(k);dalle(nid?'cratere0':h.o&&h.b==='hq'?BASES[forme(S.lv)][0]:h.o&&h.b?h.b:sprite(k,b),x,y,s);
+      const R=rad(k);if(R&&!nid){hexPath(x,y,s*.97);g.fillStyle=['','#ff5a1f2e','#ff5a1f47','#ff5a1f55'][R];g.fill()}
+      if(S.tide?.k===k){hexPath(x,y,s*.95);g.fillStyle=`rgba(255,40,30,${.25+.2*Math.sin(t*5)})`;g.fill()}
+    }else{hexPath(x,y,s*1.01);g.fillStyle='#a89d92';g.fill();hexPath(x,y,s*.975);g.fillStyle=near?'#d5ccc2':'#bcb1a6';g.fill()}
+    // cendre : un nuage par cellule non parcourue
+    if(h.f!==TOUT){const N1=near?PN:PF;if(vu){g.globalAlpha=h.o?.16:h.k?.42:1;const w=s*.62;FIN.forEach((o,i)=>{if(!(h.f>>i&1)&&(!h.k||i%2))g.drawImage(N1,x+o[0]*cam.z-w/2,y+o[1]*cam.z*TILT-w*.5,w,w*.7)});g.globalAlpha=1}
+      else for(let i=0;i<4;i++){const w=s*(.7+rnd(q,r,60+i)*.35),m=rm?0:Math.sin(t*.4+rnd(q,r,30+i)*9)*5*u;g.drawImage(N1,x+(rnd(q,r,40+i)-.5)*s*1.1+m-w/2,y+(rnd(q,r,50+i)-.5)*s*.75-w*.42,w,w*.7)}}
+  }
+  // frontière du territoire : seulement les bords extérieurs
+  g.lineWidth=4*u;g.strokeStyle='#ff6a3a';g.lineCap='round';g.beginPath();
+  for(const{q,r,h,x,y}of vis)if(h.o)for(let i=0;i<6;i++){const d=DIR[i];if(!S.hx[K(q+d[0],r+d[1])]?.o){g.moveTo(...coin(x,y,s*.97,i));g.lineTo(...coin(x,y,s*.97,i+1))}}
+  g.stroke();
+  if(pret)for(const{q,r,k,h,x,y}of vis){
+    if(h.c!==2&&(h.c===1||h.k&&N('antenne'))){const o=cache(k);if(o){const z=scr(o);put('caisse',z[0],z[1]+4*u,u*.8,rm?0:t)}}
+    if(h.k&&!h.o&&pret){const e=ens(k);e.forEach(([n,c],i)=>{const w=s*(n==='ours'?1.1:.8),X=x+(i-(e.length-1)/2)*s*.78,Y=y+s*(.3+.06*i)+(rm?0:Math.sin(t*2+q+i)*1.2*u);perso(n,X,Y,w);if(u>.6){g.font=`700 ${12*u+4}px "Saira Condensed",sans-serif`;g.textAlign='center';g.lineWidth=4;g.strokeStyle='#33262a';g.strokeText('×'+c,X+w*.3,Y+3*u);g.fillStyle='#fff';g.fillText('×'+c,X+w*.3,Y+3*u)}})}
+    if(h.o&&h.g&&pret){perso('garde',x-s*.52,y+s*.36,s*.55);g.font=`700 ${12*u+4}px "Saira Condensed",sans-serif`;g.textAlign='center';g.lineWidth=4;g.strokeStyle='#33262a';g.strokeText('×'+h.g,x-s*.3,y+s*.38);g.fillStyle='#fff';g.fillText('×'+h.g,x-s*.3,y+s*.38)}
+  }
+  if(sel){const[x,y]=scr(ctr(...Q(sel)));hexPath(x,y,s*.95);g.lineWidth=5*u;g.strokeStyle='#33262a';g.stroke();g.lineWidth=2.5*u;g.strokeStyle='#fff';g.stroke()}
+  if(pret)for(const m of S.mi){const f=Math.min(1,(S.t-m.t0)/(m.t1-m.t0)),A=scr(m.from),Z=scr(ctr(...Q(m.k)));g.setLineDash([6,8]);L(g,[A,Z],3,'#33262a');g.setLineDash([]);const x=A[0]+(Z[0]-A[0])*f,y=A[1]+(Z[1]-A[1])*f,hop=rm?0:Math.abs(Math.sin(t*9))*4*u;(m.t==='scout'?[0]:[0,1,2].filter(i=>m.tr[i])).forEach((i,j)=>perso(U[i].id,x+(j-.8)*20*u,y+10*u-hop,s*.6))}
+  const m2=scr(S.p);if(walk&&mode==='sim'){g.setLineDash([3,8]);L(g,[m2,scr(walk)],3,'#33262a');g.setLineDash([])}
+  O(g,m2[0],m2[1],s*.24,s*.24*TILT,'#fff9');g.lineWidth=2.5;g.strokeStyle='#33262a';g.stroke();if(pret)perso('eclaireuse',m2[0],m2[1]+2*u-(rm||!walk&&!touches.size?0:Math.abs(Math.sin(t*8))*3*u),s*.85);
+  if(!rm)for(let i=0;i<36;i++){const x=(rnd(i,1,1)*W+Math.sin(t*.5+i)*24+t*9)%W,y=(rnd(i,2,1)*Hh+t*(14+rnd(i,3,1)*22))%Hh;O(g,x,y,1.6,1.4,'#fff9')}
+  const xr=wide?W-370:W,yb=wide?Hh:Hh-sh;
+  for(const k of S.nests)if(!S.hx[k]?.o){const[x,y]=scr(ctr(...Q(k)));if(x<0||x>xr||y<120||y>yb){const an=Math.atan2(y-oy,x-ox),px=Math.max(26,Math.min(xr-26,x)),py=Math.max(170,Math.min(yb-26,y));g.save();g.translate(px,py);g.rotate(an);P(g,[[16,0],[-10,-13],[-4,0],[-10,13]],'#33262a');P(g,[[12,0],[-7,-9],[-2,0],[-7,9]],'#ff8447');g.restore()}}
+}
+
+/* ---------- Interface ---------- */
+let hudS='',objS='';
+function hud(){
+  const p=prod(),h='<h1>Friche</h1>'+RES.map(([r,n])=>`<span title="${n} : +${p[r]} toutes les ${CYCLE} s">${icon(r)}${Math.floor(S.res[r])}</span>`).join('');
+  if(h!==hudS)$('res').innerHTML=hudS=h;
+  const o=S.ob<OBJ.length?OBJ[S.ob][0]:'Région libérée. Continuez à explorer librement.';if(objS!==o)$('obj').innerHTML=sp('doyenne',52)+'<span>'+(objS=o)+'</span>';
+  const dz=rad(K(...at(S.p.x,S.p.y))),D0=$('dose');D0.hidden=!dz&&S.dose<1;if(!D0.hidden){D0.className=S.dose>=70?'b':'';D0.firstElementChild.textContent=`Radiations ${Math.round(S.dose)} %${dz?', zone chaude '+dz:''}`;D0.querySelector('u').style.width=S.dose+'%'}
+  $('tide').hidden=!S.tide;if(S.tide){const x=`Horde dans ${Math.max(0,Math.ceil(S.tide.at-S.t))} s : voir la zone`;if($('tide').textContent!==x)$('tide').textContent=x}
+}
+const step=(a,i,n,max)=>`<span class="step"><button data-a="${a}" data-v="${i},-1" aria-label="Moins" ${n<=0?'disabled':''}>−</button><b>${n}</b><button data-a="${a}" data-v="${i},1" aria-label="Plus" ${n>=max?'disabled':''}>+</button></span>`;
+const non=c=>c?'':'disabled';
+let but=null;
+function zone(){
+  if(!sel)return'<h2>Touchez une zone</h2><p>Les zones claires sont à votre portée. La cendre se dissipe là où vous marchez.</p>';
+  const k=sel,h=S.hx[k]||{},bi=biome(k),b=BIO[bi],ok=portee(k),ici=k===K(...at(S.p.x,S.p.y)),busy=S.mi.find(m=>m.k===k),R=rad(k);
+  const go=mode==='sim'&&(!ici||but)?'<button data-a="walk">Marcher ici</button>':'';
+  const loin=ok?'':`<p>${S.dose>=100?'Trop irradié pour donner des ordres : rentrez à la base.</p><p>':''}Hors de portée : rapprochez-vous à ${portee1()} zones ou moins${mode==='gps'?' en vous déplaçant':''}.</p>`;
+  const info=`<p style="margin-bottom:0">Parcourue à <b>${pct(h)} %</b>${h.m?', cartographiée : +1 de production':'. À 70 %, elle est cartographiée'}.${R?` <b class="lv">Radioactive, niveau ${R}.</b>`:''}</p><div class="bar"><b style="width:${pct(h)}%"></b></div>`;
+  const tete=(n,t,x)=>`<div class="top">${sp(n,104)}<div><h2>${t}</h2>${x}</div></div>`;
+  if(!h.k)return`<h2>Zone sous la cendre</h2><p>Marchez-y pour dissiper la cendre et trouver des caches, ou envoyez une éclaireuse la repérer de loin.</p>${info}${loin}<div class="acts">${busy?'<button disabled>Éclaireuse en route…</button>':`<button class="go" data-a="scout" ${non(ok&&S.tr[0])}>Envoyer une éclaireuse</button>`}${go}</div>`;
+  if(bi==='large'&&!h.o)return tete('large0','Pleine mer','<p>Rien à conquérir ici, mais les caches rejetées par la mer se trouvent sur la côte.</p>')+`<div class="acts">${go}</div>`;
+  if(!h.o){const e=ens(k),nd=S.nests.includes(k);army=army.map((n,i)=>Math.min(n,S.tr[i]));const f=combat(army,e),lost=sum(army)-sum(f.tr),c=!sum(army)?['','Choisissez vos troupes']:f.win?(lost/sum(army)<=.3?['g','Avantage net']:['m','Victoire coûteuse']):['b','Défaite probable'];
+    return tete(nd?'cratere0':sprite(k,bi),nd?'Cratère':b.n,`<p>${nd?'Point d’impact : le neutraliser assainit les alentours.':`Rapporte ${prix(b.y)} par cycle une fois libérée.`}</p>`)+info+e.map(([n,q])=>`<div class="row">${sp(n,58)}<div>${q} ${(q>1?E[n].pl:E[n].n).toLowerCase()}<small>Créature ${CL[E[n].cl].n}. Craint les ${U.find(x=>x.fort===E[n].cl).pl.toLowerCase()}, domine les ${U[CL[E[n].cl].fort].pl.toLowerCase()}</small></div></div>`).join('')+`
+    <h3>Troupes à envoyer</h3>${U.map((x,i)=>`<div class="row">${sp(x.id,54)}<div>${x.pl}<small>${S.tr[i]} en réserve</small></div>${step('army',i,army[i],S.tr[i])}</div>`).join('')}
+    <div class="fore ${c[0]}">${c[1]}${sum(army)&&f.win?` : environ ${pl(lost,'perte')}`:''}</div>${loin}<div class="acts">${busy?'<button disabled>Troupe en route…</button>':`<button class="go" data-a="atk" ${non(ok&&sum(army))}>Attaquer</button>`}${go}</div>`}
+  const y=yields(k,h),men=S.tide?.k===k,q=h.b==='hq',l=h.l||1;
+  return tete(q?BASES[forme(S.lv)][0]:h.b||sprite(k,bi),q?'Votre base':h.b?B[h.b].n:b.n,`<p>${h.b&&!q?`Niveau ${l}, ${b.n.toLowerCase()}. `:''}Produit ${prix(y)||'rien'} par cycle. Défense <b>${defense(k)}</b>${men?` contre une horde de force <b>${S.tide.pw}</b>`:''}.</p>`)+(q?'':info)+`
+  <div class="row">${sp('garde',54)}<div>Garnison<small>+9 en défense par garde, ${S.tr[1]} en réserve</small></div>${step('gar',0,h.g||0,(h.g||0)+S.tr[1])}</div>${loin}`+
+  (q?'<div class="acts"><button class="go" data-a="tab" data-v="abri">Développer la base</button></div>':h.b?`<div class="row"><div>${B[h.b].t}<small>${l>=maxNiv()?`Niveau ${l+1} : montez d’abord la base au niveau ${l*5}`:`Passer au niveau ${l+1}`}</small></div>${l>=maxNiv()?'':`<button data-a="up" ${non(ok&&paye(coutB(h.b,l)))} aria-label="Améliorer : ${prix(coutB(h.b,l))}">${prixI(coutB(h.b,l))}</button>`}</div><div class="acts"><button data-a="raze">Démonter</button>${go}</div>`:
+  `<h3>Construire</h3><p>${nbat()} bâtiments sur ${maxBat()}. ${nbat()>=maxBat()?'Montez la base de niveau pour en ajouter.':''}</p>`+Object.entries(B).map(([i,x])=>`<div class="row">${sp(i,66)}<div>${x.n}<small>${x.t}</small></div><button data-a="build" data-v="${i}" ${non(ok&&nbat()<maxBat()&&paye(x.c))} aria-label="Construire ${x.n} : ${prix(x.c)}">${prixI(x.c)}</button></div>`).join('')+`<div class="acts">${go}</div>`);
+}
+const PAGE={zone,
+ tr:()=>`<h2>Troupes</h2><p><b>${monde()}</b> combattants pour <b>${places()}</b> places. Un dortoir en loge davantage.</p>${U.map((x,i)=>{const c=coutU(i),lock=i===2&&!N('atelier');return`<div class="row">${sp(x.id,72)}<div>${S.tr[i]} ${S.tr[i]>1?x.pl.toLowerCase():x.n.toLowerCase()}<small>${lock?'Demande un atelier':`Efficace contre les créatures ${CL[x.fort].n}s. Attaque ${x.atk}, endurance ${x.hp}`}</small></div><button data-a="rec1" data-v="${i}" ${non(!lock&&paye(c)&&monde()<places())} aria-label="Recruter ${x.n} : ${prix(c)}">${prixI(c)}</button></div>`}).join('')}`,
+ abri:()=>{const f=forme(S.lv),c=coutN(),z=zonesN(),n=libres(),fin=S.lv>=NMAX,L=Object.entries(S.hx).filter(([,h])=>h.o&&h.b&&h.b!=='hq');return sp(BASES[f][0],300,'hero')+`<h2>${BASES[f][1]}, niveau ${S.lv}</h2>${f<5?`<p style="margin-bottom:0">Au niveau ${(f+1)*10} : <b>${BASES[f+1][1].toLowerCase()}</b>.</p><div class="bar"><b style="width:${(S.lv-f*10)*10}%"></b></div>`:'<p>Forme finale atteinte.</p>'}
+  ${fin?'':`<div class="row">${sp('mecano',58)}<div>Passer au niveau ${S.lv+1}<small>${n<z?`Libérez encore ${pl(z-n,'zone')}`:'Plus de production, de stockage et de défense'}</small></div></div><div class="acts" style="position:static;margin:0"><button class="go" data-a="niv" ${non(n>=z&&paye(c))} aria-label="Améliorer la base : ${prix(c)}">Améliorer <span class="px"></span>${prixI(c)}</button></div>`}
+  <p>Bâtiments : <b>${nbat()} sur ${maxBat()}</b>, niveau <b>${maxNiv()}</b> au maximum. Stockage <b>${cap()}</b>, <b>${places()}</b> places.</p>
+  <h3>Vos bâtiments</h3>${L.length?L.map(([k,h])=>`<div class="row">${sp(h.b,66)}<div>${B[h.b].n}<small>Niveau ${h.l||1}. ${B[h.b].t}</small></div><button data-a="voir" data-v="${k}">Voir</button></div>`).join(''):'<p>Aucun pour l’instant. Libérez une zone, puis touchez-la pour construire.</p>'}`},
+ log:()=>{const f=sum(Object.values(S.hx).map(h=>bits(h.f))),ha=f*HEX*HEX*2.598/25*reel()**2/1e4,p=prod();return`<h2>Carnet</h2><p><b>${S.km.toFixed(2).replace('.',',')} km</b> parcourus, <b>${ha.toFixed(1).replace('.',',')} hectares</b> dévoilés, <b>${pl(S.n.carto,'zone')}</b> cartographiée${S.n.carto>1?'s':''}, <b>${pl(S.n.cache,'cache')}</b> trouvée${S.n.cache>1?'s':''}, <b>${S.nests.filter(k=>S.hx[k]?.o).length} cratère sur 3</b> neutralisé.</p>
+ <h3>Production</h3><p>${RES.map(([r,x])=>`${x} <b>+${p[r]}</b>`).join(', ')} toutes les ${CYCLE} secondes.</p>
+ <h3>Position</h3><p>${mode==='gps'?'GPS réel : déplacez-vous pour dissiper la cendre. Le terrain vient d’OpenStreetMap : le secteur où vous êtes (environ 1,5 km) est envoyé à ses serveurs et à Open-Meteo pour lire la carte et le relief.':'Marche simulée dans un monde inventé : touchez un point de la carte puis « Marcher ici », ou gardez une flèche du clavier enfoncée.'}</p><div class="acts" style="position:static">${gpsOK()?`<button data-a="gps">${mode==='gps'?'Revenir à la marche simulée':'Activer le GPS réel'}</button>`:''}<button data-a="new">${newAsk?'Confirmer : tout effacer':'Nouvelle partie'}</button></div>
+ ${mode==='gps'?'<p>© les contributeurs d’<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:#ffd166">OpenStreetMap</a>. Relief : <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:#ffd166">Open-Meteo</a>.</p>':''}
+ <h3>Journal</h3>${S.log.map(l=>`<p><b>${Math.floor(l.at/60)} min ${String(l.at%60).padStart(2,'0')}</b> ${l.t}</p>`).join('')||'<p>Rien à signaler.</p>'}`}};
+let newAsk=false,sheetS='';
+const gpsOK=()=>{try{return self===top&&isSecureContext&&'geolocation'in navigator}catch{return false}};
+function ui(){
+  hud();const h=PAGE[tab]();if(h!==sheetS){const f=document.activeElement,a=f?.dataset?.a,v=f?.dataset?.v,y=$('sheet').scrollTop;$('sheet').innerHTML=sheetS=h;$('sheet').scrollTop=y;if(a&&!f.isConnected)[...$('sheet').querySelectorAll('button')].find(b=>b.dataset.a===a&&b.dataset.v===v)?.focus()}
+  $('side').className=tab==='abri'?'big':'';
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===tab));
+}
+function pick(k,p){sel=k;but=p||null;tab='zone';army=[...S.tr];if(S.hx[k]?.k&&!S.hx[k].o)ens(k);ui();$('sheet').scrollTop=0}
+function envoyer(t,tr){const d=dist(at(S.p.x,S.p.y),Q(sel));S.mi.push({t,k:sel,tr,from:{...S.p},t0:S.t,t1:S.t+(2.5+d*1.5)/(1+.3*N('garage'))})}
+const marcher=k=>{walk=but||ctr(...Q(k));but=null;follow=true};
+let ecran=null;
+const veille=async()=>{try{if(mode==='gps'&&document.visibilityState==='visible')ecran=await navigator.wakeLock.request('screen')}catch{}}; // garde l'écran allumé
+document.addEventListener('visibilitychange',veille);
+const retenir=v=>{try{localStorage.setItem('friche-gps-actif',v)}catch{}};
+function gpsOn(){
+  if(gpsId!==null){navigator.geolocation.clearWatch(gpsId);gpsId=null;retenir('');ecran?.release?.();save();start('sim');return}
+  dire('Recherche de votre position…');
+  gpsId=navigator.geolocation.watchPosition(p=>{if(p.coords.accuracy>100){if(toastT<=0)dire('Signal GPS trop imprécis, patientez à ciel ouvert.');return}const m=merc(p.coords.latitude,p.coords.longitude);
+    if(mode!=='gps'){save();start('gps',m);retenir('1');veille();ui()}
+    if(Math.hypot(m.x-S.p.x,m.y-S.p.y)>400){S.p={...m};walk=null;entre();ui()}else walk=m;carte()},
+   e=>{if(mode!=='gps')gpsId=null;dire(e.code===1?'Accès à la position refusé. Autorisez-le dans le navigateur.':'Position introuvable pour l’instant.')},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+}
+const vers=k=>{const c=ctr(...Q(k));follow=false;cam.x=c.x;cam.y=c.y;pick(k)};
+const ACT={
+ tab(v){tab=v;newAsk=false;$('sheet').scrollTop=0},rec(){follow=true},tide(){if(S.tide)vers(S.tide.k)},voir(k){vers(k)},
+ walk(){marcher(sel)},
+ scout(){if(portee(sel)&&S.tr[0]){S.tr[0]--;envoyer('scout')}},
+ army(v){const[i,d]=v.split(',').map(Number);army[i]=Math.max(0,Math.min(S.tr[i],army[i]+d))},
+ atk(){if(portee(sel)&&sum(army)){army.forEach((n,i)=>S.tr[i]-=n);envoyer('atk',[...army]);army=[0,0,0]}},
+ gar(v){const d=+v.split(',')[1],h=H(sel);if(d>0?S.tr[1]>0:h.g>0){h.g=(h.g||0)+d;S.tr[1]-=d}},
+ build(v){if(paye(B[v].c)&&portee(sel)&&nbat()<maxBat()){debit(B[v].c);const h=H(sel);h.b=v;h.l=1;dire(B[v].n+' : construction terminée.')}},
+ up(){const h=H(sel),l=h.l||1,c=coutB(h.b,l);if(l<maxNiv()&&paye(c)&&portee(sel)){debit(c);h.l=l+1;dire(`${B[h.b].n} : niveau ${h.l}.`)}},
+ raze(){const h=H(sel);delete h.b;delete h.l},
+ niv(){const c=coutN();if(S.lv<NMAX&&libres()>=zonesN()&&paye(c)){const f=forme(S.lv);debit(c);S.lv++;dire(forme(S.lv)>f?`Votre base devient un nouveau foyer : ${BASES[forme(S.lv)][1].toLowerCase()} !`:`Base au niveau ${S.lv}.`,forme(S.lv)>f)}},
+ rec1(v){const c=coutU(v);if(paye(c)&&monde()<places()&&(v!=='2'||N('atelier'))){debit(c);S.tr[v]++;S.n.rec++}},
+ gps(){gpsOn()},
+ new(){if(!newAsk){newAsk=true;return}newAsk=false;const p=mode==='gps'?S.p:ORIG;S=neuf(p);debut();carte()}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;ACT[b.dataset.a](b.dataset.v);ui();save()});
+const pt=new Map();let moved=0,pinch=0;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pt.set(e.pointerId,[e.clientX,e.clientY]);if(pt.size===1)moved=0;pinch=0});
+cv.addEventListener('pointermove',e=>{const o=pt.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY];
+  if(pt.size===1){moved+=Math.hypot(n[0]-o[0],n[1]-o[1]);if(moved>8){follow=false;cam.x-=(n[0]-o[0])/cam.z;cam.y-=(n[1]-o[1])/cam.z/TILT}}
+  pt.set(e.pointerId,n);
+  if(pt.size===2){moved=99;const[a,b]=[...pt.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(d/pinch);pinch=d}});
+const zoom=f=>cam.z=Math.max(.22,Math.min(1,cam.z*f));
+const up=e=>{if(!pt.delete(e.pointerId))return;pinch=0;if(e.type==='pointerup'&&moved<=8&&!pt.size){const w=inv(e.clientX,e.clientY);pick(K(...at(w.x,w.y)),w)}};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015))},{passive:false});
+addEventListener('keydown',e=>{if(!/^Arrow/.test(e.key)||mode!=='sim'||e.target!==cv&&e.target!==document.body)return;e.preventDefault();touches.add(e.key)});
+addEventListener('keyup',e=>{if(touches.delete(e.key)&&!touches.size)pick(K(...at(S.p.x,S.p.y)))});addEventListener('blur',()=>touches.clear());
+addEventListener('resize',size);
+
+/* ---------- Démarrage ---------- */
+const ORIG=ctr(1163,-31175);
+function debut(){entre.k=undefined;sel=null;entre();cam.x=S.p.x;cam.y=S.p.y;follow=true;walk=null;tab='zone';army=[...S.tr];
+  const v=DIR.map(d=>K(S.hq[0]+d[0],S.hq[1]+d[1]));pick(v.find(k=>!S.hx[k]?.k)||K(...S.hq));if(S.avis){dire(S.avis,1);delete S.avis}save()}
+function start(m,p,snap){mode=m;S=snap||load()||neuf(p||ORIG);
+  const abs=(Date.now()-S.last)/1000;if(abs>60){gain(Object.fromEntries(Object.entries(prod()).map(([r,n])=>[r,n*Math.floor(Math.min(abs,28800)/CYCLE)])));if(!S.avis)dire('Pendant votre absence, vos zones ont continué à produire.')}
+  debut()}
+size();
+const boot=d=>{start('sim',null,d?.res?convertir(d):null);let l=performance.now(),sv=0,sec=0;
+  const loop=n=>{const dt=(n-l)/1000;l=n;tick(Math.min(dt,.1));sv+=dt;sec+=dt;if(sec>.25){sec=0;hud()}if(toastT>0&&(toastT-=dt)<=0)$('toast').hidden=true;if(sv>5){sv=0;save();carte()}draw(n/1000);requestAnimationFrame(loop)};requestAnimationFrame(loop);try{if(gpsOK()&&localStorage.getItem('friche-gps-actif'))gpsOn()}catch{}};
+addEventListener('pagehide',()=>S&&save());
+const hot=self.claude?.hot;hot?.snapshot?.(()=>mode==='sim'?S:null);
+if(hot?.ready)hot.ready(boot);else boot(hot?.data);
+self.__friche={get S(){return S},combat,ens,portee,U,Q,K,pick,FIN,cache,rad,ctr,at,biome,dist,DIR,lireOSM,neuf,coutN,ll,merc,BK,walkTo:p=>walk=p};
+}
+</script>
+</body>
+</html>
