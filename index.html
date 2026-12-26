@@ -58,6 +58,9 @@ nav{padding-bottom:max(8px,env(safe-area-inset-bottom))!important}#hud{padding-t
 #jour i{display:block;width:90px;height:8px;border-radius:4px;background:#0003;overflow:hidden}#jour u{display:block;height:100%;background:currentColor}#vit{pointer-events:auto;border-radius:0;min-height:44px;margin:-6px 0;padding:6px 14px;background:#0002;color:inherit}
 #flotte{display:flex;gap:6px;overflow-x:auto;padding:6px 10px 2px;flex:none}#flotte button{flex:0 0 62px;padding:4px 4px 5px;display:flex;flex-direction:column;align-items:center;gap:3px;height:76px;justify-content:flex-end}
 #flotte small{font-size:13px;font-weight:600;line-height:1}#flotte i{display:block;width:46px;height:5px;border-radius:3px;background:#0005;overflow:hidden}#flotte u{display:block;height:100%;background:var(--ok)}#flotte .m u{background:var(--warn)}#flotte .k u{background:var(--acc)}#flotte .k{opacity:.7}
+.cs{flex-direction:column}.cs button{height:auto!important;min-height:52px;padding:8px 14px!important}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 12px}.trio div{background:var(--pan2);border-radius:10px;padding:8px 10px;font-size:14px;line-height:1.25}.trio b{display:block;font-size:26px;line-height:1.1}
+.ev{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #fff1}.ev b{flex:none;width:48px;color:var(--mut);font-weight:600}.ev span{flex:1;line-height:1.35}.ev.g span{color:var(--ok)}.ev.b span{color:#ff9a80}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:6px 0 8px}.chips button{flex:none;display:flex;gap:6px;align-items:center;text-align:left;padding:4px 12px 4px 6px;border:2px solid transparent;height:58px}.chips button[aria-pressed=true]{border-color:var(--ok);background:#5f6a35}.chips small{display:block;font-weight:400;font-size:14px;opacity:.85}
 #sheet{overflow-y:auto;padding:14px 16px 10px}
 #sheet h2{font-size:28px}#sheet h3{font-size:20px;margin:14px 0 6px}
@@ -375,18 +378,47 @@ function missions(){for(const m of[...S.mi]){if(m.ph==='poste'){if(!H(m.k).o)rep
   else{if(m.g&&sum(Object.values(m.g))){gain(m.g);flotte(m.o.x,m.o.y-40,'+ '+prix(m.g),'#fff')}S.mi.splice(S.mi.indexOf(m),1);delete CH[m.id];veh(m).forEach(v=>v.m=0);ui()}}}
 const repli=m=>{m.ph='retour';m.t0=S.t;m.t1=S.t+m.d*.8};
 /* ---------- Nuit : hordes en marche ---------- */
+const bordure=()=>Object.keys(S.hx).filter(k=>S.hx[k].o&&DIR.some(d=>{const a=Q(k),n=K(a[0]+d[0],a[1]+d[1]);return!S.hx[n]?.o&&biome(n)!=='large'}));
+function horde(bord,o={}){const k=bord[Math.floor(Math.random()*bord.length)];if(!k)return null;const h=ctr(...S.hq),c=ctr(...Q(k)),a=Math.atan2(c.y-h.y,c.x-h.x)+(Math.random()-.5)*1.2,R=HEX*R3*(3.5+Math.random()*1.5),de={x:c.x+Math.cos(a)*R,y:c.y+Math.sin(a)*R},kb=K(...at(de.x,de.y)),b=biome(kb)==='large'?'mer':biome(kb),p=Math.round((5+S.j*1.4+zones()*.42)*(.7+Math.random()*.6));return{k,de,p,s:bande(p,b,...Q(kb)),...o}}
 function tombeNuit(){
-  const o=Object.keys(S.hx).filter(k=>S.hx[k].o),bord=o.filter(k=>{const a=Q(k);return DIR.some(d=>{const n=K(a[0]+d[0],a[1]+d[1]);return!S.hx[n]?.o&&biome(n)!=='large'})});S.bn={def:0,lost:[],pop:S.pop,z:zones(),res:{...S.res}};S.at=[];
+  const bord=bordure();S.bn={def:0,lost:[],pop:S.pop,z:zones()};S.at=[];
   if(zones()<3||S.win){dire('La nuit tombe. Tout est calme pour l’instant.');return}
-  const n=Math.min(10,1+Math.floor(zones()/5)),h=ctr(...S.hq);
-  for(let i=0;i<n;i++){const k=bord[Math.floor(Math.random()*bord.length)];if(!k)break;const c=ctr(...Q(k)),a=Math.atan2(c.y-h.y,c.x-h.x)+(Math.random()-.5)*1.2,R=HEX*R3*(3.5+Math.random()*1.5),de={x:c.x+Math.cos(a)*R,y:c.y+Math.sin(a)*R},kb=K(...at(de.x,de.y)),b=biome(kb)==='large'?'mer':biome(kb),p=Math.round((5+S.j*1.4+zones()*.42)*(.7+Math.random()*.6));
-    S.at.push({k,de,p,s:bande(p,b,...Q(kb)),t0:S.t+2+i*NUIT*.55/n+Math.random()*3,d:20+Math.random()*6})}
+  const n=Math.min(10,1+Math.floor(zones()/5));
+  for(let i=0;i<n;i++){const a=horde(bord,{t0:S.t+2+i*NUIT*.55/n+Math.random()*3,d:20+Math.random()*6});if(a)S.at.push(a)}
   dire(`La nuit tombe : ${pl(S.at.length,'horde')} en approche. Envoyez vos véhicules défendre !`,1)}
+const perdre=a=>{const h=H(a.k);S.hx[a.k]={k:1,x:1,f:h.f,m:h.m,c:h.c,s:h.s,en:{p:Math.max(2,Math.round(a.p*.7)),s:a.s},...(h.b?{rb:[h.b,h.l||1]}:{})}};
+/* ---------- Le monde continue sans vous ---------- */
+const CONS={def:['Tenir la ligne','La flotte garde la frontière'],exp:['Explorer','Elle découvre des zones, la défense baisse'],fou:['Fouiller','Elle vide les sites de vos zones, la défense baisse']};
+const TREVE=1200, UNENUIT=3*3600, MAXNUITS=3; // rien avant 20 min ; une nuit toutes les 3 h environ ; 3 nuits au plus
+function absence(sec){
+  if(sec<90)return;const n=Math.floor(Math.min(sec,28800)/CYCLE),g=prod(),debut0=Date.now()-sec*1000,plaf=cap()*.6,recu={};
+  for(const r in g){const x=Math.max(0,Math.min(cap()-S.res[r],plaf,g[r]*n));recu[r]=Math.floor(x);S.res[r]+=x}
+  S.fl.forEach(v=>v.et=Math.min(100,v.et+sec*.6));
+  if(sec<TREVE)return;
+  const ev=[],quand=f=>debut0+sec*1000*f,ordre=S.or||'def',ajoute=g=>{for(const r in g)recu[r]=(recu[r]||0)+g[r];gain(g)};
+  // les convois partis avant l'absence finissent leur mission
+  for(const m of[...S.mi]){if((m.ph==='aller'||m.ph==='act')&&m.t!=='def'){m.al=1;const av=zones();agit(m);ev.push({t:quand(.01),y:zones()>av?'g':'n',k:m.k,x:`${{exp:'Exploration terminée',atk:zones()>av?'Attaque réussie':'Attaque terminée',fou:'Fouille terminée'}[m.t]} : ${BIO[biome(m.k)].n.toLowerCase()}.`})}if(m.g)ajoute(m.g)}
+  S.mi=[];for(const i in CH)delete CH[i];S.fl.forEach(v=>v.m=0);FY=foyers();
+  // ce que la flotte a fait selon la consigne
+  const h=sec/3600,pres1=()=>{const o=[];for(let q=-9;q<=9;q++)for(let r=-9;r<=9;r++){const d=dist([0,0],[q,r]),k=K(S.hq[0]+q,S.hq[1]+r);if(d&&d<=rayB()+1&&!S.hx[k]?.x&&biome(k)!=='large'&&(mode==='sim'||S.osm[k]!==undefined))o.push([d,k])}return o.sort((a,b)=>a[0]-b[0]).map(x=>x[1])};
+  if(ordre==='exp'){const L=pres1().slice(0,Math.min(6,Math.max(1,Math.floor(h*1.5))));L.forEach((k,i)=>{const d=decouvre(k);ajoute(d.g);S.n.exp++;ev.push({t:quand((i+1)/(L.length+1)),k,y:H(k).o?'g':'n',x:`${BIO[biome(k)].n} explorée. ${d.t}`.replace('Village abandonné explorée','Village exploré').replace('Bord de mer explorée','Bord de mer exploré')+(H(k).o?' Zone vide, elle est à vous.':'')})})}
+  if(ordre==='fou'){const L=Object.keys(S.hx).filter(k=>S.hx[k].o&&S.hx[k].s).slice(0,Math.min(5,Math.max(1,Math.floor(h*1.2))));L.forEach((k,i)=>{const z=H(k),y=BIO[biome(k)].y||'f',c=z.s*.8,g={f:Math.round(c*.5)};g[y]=(g[y]||0)+Math.round(c*.35);delete z.s;ajoute(g);S.n.fou++;ev.push({t:quand((i+1)/(L.length+1)),k,y:'g',x:`Site fouillé (${BIO[biome(k)].n.toLowerCase()}) : ${prix(g)}.`})})}
+  // nuits et hordes : les pertes sont plafonnées à une zone sur huit
+  const nb=Math.min(MAXNUITS,Math.max(1,Math.round(sec/UNENUIT))),z0=zones(),court=sec<5400,max=z0<6?0:Math.max(1,Math.floor(z0/8*Math.min(1,sec/21600))),F=sum(S.fl.map(v=>force(v)))*(ordre==='def'?.5:.15);let def=0,lost=[],sauf=0;
+  for(let i=0;i<nb;i++){if(!court){S.j++;S.n.nuit++}if(z0<3)continue;const nh=Math.min(court?2:5,1+Math.floor(zones()/8));
+    for(let j=0;j<nh;j++){const a=horde(bordure().filter(k=>S.hx[k].b!=='hq'));if(!a)break;const nom=BIO[biome(a.k)].n.toLowerCase(),b=a.s[0],qui=`${b[1]} ${(b[1]>1?E[b[0]].pl:E[b[0]].n).toLowerCase()}`,t=quand((i+.25+.6*Math.random())/nb),D=defense(a.k,a)+F*(.6+.8*Math.random());
+      if(D>=a.p){def++;S.n.def++;const g={f:4+Math.round(a.p*.3)};ajoute(g);ev.push({t,k:a.k,y:'g',x:`${qui} : repoussés (${nom}).`})}
+      else if(lost.length<max){perdre(a);lost.push(a.k);ev.push({t,k:a.k,y:'b',x:`${qui} : zone perdue (${nom}).`})}
+      else{sauf++;ev.push({t,k:a.k,y:'n',x:`${qui} : ont rôdé puis renoncé (${nom}).`})}}}
+  S.at=[];if(!court||nuit())S.h=8;S.cy=0;DC={};FY=foyers();ev.sort((a,b)=>a.t-b.t);
+  S.ab={sec,nb,def,lost,recu,ev:ev.slice(-14),or:ordre};S.bn={def,lost,pop:S.pop};note(`Absence de ${duree(sec)} : ${pl(def,'horde')} repoussée${def>1?'s':''}, ${pl(lost.length,'zone')} perdue${lost.length>1?'s':''}.`);
+  tab='retour';$('toast').hidden=true;toastT=0;ui();$('sheet').scrollTop=0;save()}
+const duree=s=>s<5400?Math.round(s/60)+' min':s<172800?`${Math.floor(s/3600)} h${s<36000&&Math.floor(s%3600/60)>4?' '+String(Math.floor(s%3600/60)).padStart(2,'0'):''}`:Math.floor(s/86400)+' jours';
 function hordes(){for(const a of[...S.at]){if(S.t<a.t0+a.d)continue;if(!a.f){a.f=S.t;continue}if(S.t<a.f+3)continue;S.at.splice(S.at.indexOf(a),1);const h=H(a.k);if(!h.o)continue;
   const D=defense(a.k,a),P=a.p*(.9+Math.random()*.2),ve=postes(a.k);
   if(D>=P){S.n.def++;S.bn.def++;const g={f:4+Math.round(a.p*.4)};gain(g);bulle(a.k,'Repoussée ! +'+mot(g.f,'f'),'#dbe37e');ve.forEach(v=>v.et=Math.max(5,Math.round(v.et-24*P/D)))}
   else{ve.forEach(v=>v.et=Math.max(0,v.et-45));if(h.b==='hq'){for(const r in S.res)S.res[r]=Math.floor(S.res[r]*.65);S.pop=Math.max(4,S.pop-1);bulle(a.k,'Base pillée','#ff5a36');dire('Votre base a été pillée : un tiers des réserves perdu.',1)}
-    else{S.hx[a.k]={k:1,x:1,f:h.f,m:h.m,c:h.c,s:h.s,en:{p:Math.max(2,Math.round(a.p*.7)),s:a.s},...(h.b?{rb:[h.b,h.l||1]}:{})};S.bn.lost.push(a.k);bulle(a.k,'Zone perdue','#ff5a36')}}
+    else{perdre(a);S.bn.lost.push(a.k);bulle(a.k,'Zone perdue','#ff5a36')}}
   ui()}}
 function leveJour(){S.j++;S.n.nuit++;for(const m of S.mi)if(m.t==='def'&&m.ph==='poste')repli(m);S.at=[];if(S.bn&&zones()+S.bn.lost.length>=3){tab='bilan';note(`Nuit ${S.j-1} : ${pl(S.bn.def,'horde')} repoussée${S.bn.def>1?'s':''}, ${pl(S.bn.lost.length,'zone')} perdue${S.bn.lost.length>1?'s':''}.`)}else dire(`Jour ${S.j}. La nuit a été calme.`);ui();$('sheet').scrollTop=0;save()}
 /* ---------- Marche ---------- */
@@ -407,7 +439,7 @@ function tick(dt){
   if(touches.size&&libreM()){let x=0,y=0;if(touches.has('ArrowRight'))x++;if(touches.has('ArrowLeft'))x--;if(touches.has('ArrowDown'))y++;if(touches.has('ArrowUp'))y--;const n=Math.hypot(x,y);if(n){walk=null;follow=true;pas(S.p.x+x/n*MARCHE*dt,S.p.y+y/n*MARCHE*dt)}}
   else if(walk){const dx=walk.x-S.p.x,dy=walk.y-S.p.y,d=Math.hypot(dx,dy),v=mode==='gps'&&!ESSAI?Math.min(d,Math.max(60,d*.8)*dt):MARCHE*dt;if(d<=v||d<.5){const w=walk;walk=null;pas(w.x,w.y);ui()}else pas(S.p.x+dx/d*v,S.p.y+dy/d*v)}
   if(S.dose>0&&!rad(K(...at(S.p.x,S.p.y)))){const b=S.dose;S.dose=Math.max(0,S.dose-dt*1.5);if(b>=100&&S.dose<100){FY=foyers();ui()}}
-  if(tab==='bilan')return;dt*=S.vit;S.t+=dt;
+  if(fige())return;dt*=S.vit;S.t+=dt;
   const h=S.h;S.h+=dt*(nuit()?(24-CREP+AUBE)/NUIT:(CREP-AUBE)/JOUR);if(h<CREP&&S.h>=CREP)tombeNuit();if(h<CREP-1.5&&S.h>=CREP-1.5&&zones()>2)dire('Le soir tombe. Rapprochez vos véhicules de la frontière.');if(S.h>=24)S.h-=24;if(h<AUBE&&S.h>=AUBE)leveJour();
   missions();hordes();
   for(const v of S.fl)if(!v.m&&v.et<100)v.et=Math.min(100,v.et+dt*1.7*(1+.5*N('atelier')));
@@ -543,11 +575,16 @@ function zone(){
   return s}
 const PAGE={zone,
  bilan:()=>{const b=S.bn||{def:0,lost:[],pop:S.pop},n=b.lost.length;return`<h2>Bilan de la nuit ${S.j-1}</h2><p>${!b.def&&!n?'Aucune horde cette nuit.':n?b.def?'La nuit a été rude, mais la ligne a tenu en partie.':'La nuit a été mauvaise.':'Toutes les hordes ont été repoussées !'}</p><div class="row"><div>Hordes repoussées</div><b>${b.def}</b></div><div class="row"><div>Zones perdues${n?`<small>${b.lost.map(k=>BIO[biome(k)].n.toLowerCase()).join(', ')}</small>`:''}</div><b>${n}</b></div><div class="row"><div>Survivants</div><b>${S.pop}</b></div><div class="row"><div>Territoire</div><b>${pl(zones(),'zone')}</b></div>${n?'<p>Les bâtiments perdus reviennent avec la zone, un niveau plus bas. Reprenez-la vite.</p>':''}<div class="acts"><button class="go" data-a="jourj">Commencer le jour ${S.j}</button></div>`},
+ retour:()=>{const a=S.ab;if(!a)return'';const n=a.lost.length,r=Object.entries(a.recu).filter(e=>e[1]>=1);return`<h2>Pendant votre absence</h2><p>Vous êtes parti <b>${duree(a.sec)}</b>. Consigne : ${CONS[a.or][0].toLowerCase()}. ${n?`Il manque ${pl(n,'zone')} à l’appel.`:a.def?'La ligne a tenu.':'Tout est resté calme.'}</p>
+  <div class="trio"><div><b>${a.def}</b>horde${a.def>1?'s':''} repoussée${a.def>1?'s':''}</div><div><b class="${n?'no':''}">${n}</b>zone${n>1?'s':''} perdue${n>1?'s':''}</div><div><b>${zones()}</b>zone${zones()>1?'s':''} tenue${zones()>1?'s':''}</div></div>
+  ${r.length?`<p>Rapporté : ${r.map(([r,n])=>`<span class="px"><b>+${Math.floor(n)}</b>${icon(r)}</span>`).join('')}</p>`:''}
+  ${a.ev.map(e=>`<div class="ev ${e.y}"><b>${new Date(e.t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</b><span>${e.x}</span>${e.y==='b'?`<button data-a="evt" data-v="${e.k}">Reprendre</button>`:''}</div>`).join('')}
+  <div class="acts"><button class="go" data-a="jourj">Reprendre la main</button></div>`},
  abri:()=>{const f=forme(S.lv),c=coutN(),z=zonesN(),n=zones(),fin=S.lv>=NMAX,L=Object.entries(S.hx).filter(([,h])=>h.o&&h.b&&h.b!=='hq');return sp(BASES[f][0],250,'hero')+`<h2>${BASES[f][1]}, niveau ${S.lv}</h2>${f<5?`<p style="margin-bottom:0">Au niveau ${(f+1)*10} : <b>${BASES[f+1][1].toLowerCase()}</b>.</p><div class="bar"><b style="width:${(S.lv-f*10)*10}%"></b></div>`:'<p>Forme finale atteinte.</p>'}
   ${fin?'':`<div class="row">${sp('mecano',50)}<div>Passer au niveau ${S.lv+1}<small>${n<z?`Il faut ${pl(z,'zone')}, vous en tenez ${n}`:'Production, stockage, défense et bâtiments en plus'}</small></div></div><div class="acts" style="position:static;margin:0"><button class="go" data-a="niv" ${non(n>=z&&paye(c))} aria-label="Améliorer la base : ${prix(c)}">Améliorer <span class="px"></span>${prixI(c)}</button></div>`}
   <h3>Survivants</h3><p><b>${S.pop}</b> sur ${popMax()}. Ils consomment <b>${mange()} eau</b> et <b>${mange()} vivres</b> par cycle. Il en faut deux par véhicule. On en trouve en explorant.</p>
   <h3>Vos bâtiments <span class="lv">${nbat()} sur ${maxBat()}</span></h3>${L.length?L.map(([k,h])=>`<div class="row">${sp(h.b,60)}<div>${B[h.b].n}<small>Niveau ${h.l||1}. ${B[h.b].t}</small></div><button data-a="voir" data-v="${k}">Voir</button></div>`).join(''):'<p>Aucun pour l’instant. Touchez une de vos zones pour construire.</p>'}`},
- tr:()=>`<h2>Flotte</h2><p><b>${S.fl.length}</b> véhicules sur <b>${maxFl()}</b> places. Ils se réparent seuls à l’arrêt.</p>${S.fl.map(v=>{const c=coutV(v),mx=v.l>=niVmax();return`<div class="row">${vi(v.t,66)}<div>${V[v.t].n} <span class="lv">niv. ${v.l}</span><small>Force ${Math.round(V[v.t].f*(1+.24*(v.l-1))*(1+.06*N('entrainement')))}, vitesse ${V[v.t].v}, soute ${V[v.t].s}</small></div>${mx?'<small>Base trop petite</small>':`<button data-a="vup" data-v="${v.id}" ${non(paye(c))} aria-label="Améliorer : ${prix(c)}">${prixI(c)}</button>`}</div>`}).join('')}
+ tr:()=>`<h2>Flotte</h2><p><b>${S.fl.length}</b> véhicules sur <b>${maxFl()}</b> places. Ils se réparent seuls à l’arrêt.</p><h3>Consigne en votre absence</h3><div class="chips cs">${Object.entries(CONS).map(([i,c])=>`<button data-a="consigne" data-v="${i}" aria-pressed="${(S.or||'def')===i}"><span>${c[0]}<small>${c[1]}</small></span></button>`).join('')}</div><p>Au-delà de 20 minutes sans jouer, le monde continue : des hordes attaquent et votre flotte suit cette consigne. Vous ne perdez jamais plus d’une zone sur huit.</p><h3>Vos véhicules</h3>${S.fl.map(v=>{const c=coutV(v),mx=v.l>=niVmax();return`<div class="row">${vi(v.t,66)}<div>${V[v.t].n} <span class="lv">niv. ${v.l}</span><small>Force ${Math.round(V[v.t].f*(1+.24*(v.l-1))*(1+.06*N('entrainement')))}, vitesse ${V[v.t].v}, soute ${V[v.t].s}</small></div>${mx?'<small>Base trop petite</small>':`<button data-a="vup" data-v="${v.id}" ${non(paye(c))} aria-label="Améliorer : ${prix(c)}">${prixI(c)}</button>`}</div>`}).join('')}
   <h3>Assembler un véhicule</h3>${S.fl.length>=maxFl()?'<p>Plus de place : bâtissez un garage ou montez la base au prochain palier de 6 niveaux.</p>':S.pop<(S.fl.length+1)*2?'<p>Il faut deux survivants par véhicule. Explorez pour en trouver.</p>':''}${Object.entries(V).map(([i,v])=>`<div class="row">${vi(i,66)}<div>${v.n}<small>${S.lv<v.lv?`Base au niveau ${v.lv}. `:''}${v.r}</small></div><button data-a="achat" data-v="${i}" ${non(S.lv>=v.lv&&S.fl.length<maxFl()&&S.pop>=(S.fl.length+1)*2&&paye(v.c))} aria-label="Assembler : ${prix(v.c)}">${prixI(v.c)}</button></div>`).join('')}`,
  log:()=>{const f=sum(Object.values(S.hx).map(h=>bits(h.f))),ha=f*HEX*HEX*2.598/25*reel()**2/1e4,z=zones(),r=RANG.filter(r=>z>=r[0]).at(-1),nx=RANG.find(r=>z<r[0]),L=Math.round(HEX*R3*reel());return`<h2>${r[1]}</h2><p style="margin-bottom:0"><b>${pl(z,'zone')}</b> tenue${z>1?'s':''}${nx?`, ${nx[1].toLowerCase()} à ${nx[0]}`:''}.</p><div class="bar"><b style="width:${nx?100*(z-r[0])/(nx[0]-r[0]):100}%"></b></div>
  <p>${pl(S.n.exp,'exploration')}, ${pl(S.n.win,'victoire')}, ${pl(S.n.def,'horde')} repoussée${S.n.def>1?'s':''}, ${S.nests.filter(k=>S.hx[k]?.o).length} cratère sur 3. À pied : <b>${S.km.toFixed(2).replace('.',',')} km</b>, ${ha.toFixed(1).replace('.',',')} hectares dévoilés.</p>
@@ -556,8 +593,9 @@ const PAGE={zone,
  <h3>Journal</h3>${S.log.map(l=>`<p><b>Jour ${l.j??1}, ${l.h??0} h</b> ${l.t}</p>`).join('')||'<p>Rien à signaler.</p>'}`}};
 const gpsOK=()=>{try{return self===top&&isSecureContext&&'geolocation'in navigator}catch{return false}};
 function ui(){FY=foyers();hud();const h=PAGE[tab]();if(h!==sheetS){const f=document.activeElement,a=f?.dataset?.a,v=f?.dataset?.v,y=$('sheet').scrollTop,cx=document.querySelector('.chips')?.scrollLeft||0;$('sheet').innerHTML=sheetS=h;$('sheet').scrollTop=y;const c=document.querySelector('.chips');if(c)c.scrollLeft=cx;if(a&&!f.isConnected)[...$('sheet').querySelectorAll('button')].find(b=>b.dataset.a===a&&b.dataset.v===v)?.focus()}
-  $('side').className=tab==='abri'||tab==='tr'||tab==='log'?'big':'';document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===tab))}
-function pick(k,p){if(tab==='bilan')return;sel=k;but=p||null;tab='zone';FY=foyers();const t=portee(k)&&aFaire(k);selV=t?choix(k,t):[];selT=k+t;ui();$('sheet').scrollTop=0}
+  $('side').className=tab==='abri'||tab==='tr'||tab==='log'||tab==='retour'?'big':'';document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===tab))}
+const fige=()=>tab==='bilan'||tab==='retour';
+function pick(k,p){if(fige())return;sel=k;but=p||null;tab='zone';FY=foyers();const t=portee(k)&&aFaire(k);selV=t?choix(k,t):[];selT=k+t;ui();$('sheet').scrollTop=0}
 const marcher=k=>{walk=but||ctr(...Q(k));but=null;follow=true};
 let ecran=null;
 const veille=async()=>{try{if(mode==='gps'&&document.visibilityState==='visible')ecran=await navigator.wakeLock.request('screen')}catch{}}; // garde l'écran allumé
@@ -573,7 +611,8 @@ function gpsOn(){
 const vers=k=>{const c=ctr(...Q(k));follow=false;cam.x=c.x;cam.y=c.y;pick(k)};
 const part=(k,t,ve)=>{if(envoyer(k,t,ve)){selV=[];return true}};
 const ACT={
- tab(v){if(tab==='bilan')return;tab=v;newAsk=false;$('sheet').scrollTop=0},jourj(){tab='zone';if(S.bn?.lost.length)vers(S.bn.lost[0])},rec(){follow=true},vit(){S.vit=S.vit===1?2:S.vit===2?4:1},
+ consigne(v){S.or=v},evt(k){tab='zone';vers(k)},
+ tab(v){if(fige())return;tab=v;newAsk=false;$('sheet').scrollTop=0},jourj(){tab='zone';if(S.bn?.lost.length)vers(S.bn.lost[0])},rec(){follow=true},vit(){S.vit=S.vit===1?2:S.vit===2?4:1},
  tide(){if(S.at.length){const i=S.at.findIndex(a=>a.k===sel);vers(S.at[(i+1)%S.at.length].k)}},voir(k){vers(k)},walk(){marcher(sel)},
  suivre(i){const v=S.fl.find(v=>v.id===+i),m=S.mi.find(m=>m.id===v?.m);if(m)vers(m.k);else{tab='tr'}},
  chip(v){v=+v;selV=selV.includes(v)?selV.filter(i=>i!==v):[...selV,v]},
@@ -602,15 +641,16 @@ addEventListener('keyup',e=>{if(touches.delete(e.key)&&!touches.size)pick(K(...a
 const ORIG=ctr(1163,-31175);
 function debut(){entre.k=undefined;sel=null;hudS=objS=flS='';for(const i in CH)delete CH[i];FY=foyers();entre();cam.x=S.p.x;cam.y=S.p.y;follow=true;walk=null;tab='zone';
   const v=DIR.map(d=>K(S.hq[0]+d[0],S.hq[1]+d[1]));pick(v.find(k=>!S.hx[k]?.x&&biome(k)!=='large')||K(...S.hq));if(S.avis){dire(S.avis,1);delete S.avis}save()}
-function start(m,p,snap){mode=m;for(const k in RT)delete RT[k];rv++;DC={};bc={};S=snap||load()||neuf(p||ORIG);
-  const abs=(Date.now()-S.last)/1000;if(abs>90){const n=Math.floor(Math.min(abs,28800)/CYCLE),g=prod();for(const r in g)g[r]=Math.max(0,g[r]*n);gain(g);S.fl.forEach(v=>{if(!v.m)v.et=100});if(!S.avis)dire('Pendant votre absence, vos zones ont produit et vos véhicules sont réparés.')}
-  debut()}
+// en rouvrant l'app avec le GPS actif, le monde inventé ne vieillit pas
+function start(m,p,snap,veilleur){mode=m;for(const k in RT)delete RT[k];rv++;DC={};bc={};S=snap||load()||neuf(p||ORIG);
+  const abs=(Date.now()-S.last)/1000,av=S.avis;debut();if(!veilleur)absence(abs);if(av&&tab!=='retour')dire(av,1)}
 size();
-const boot=d=>{if(ESSAI){start('gps',merc(...ESSAI))}else start('sim',null,d?.res?convertir(d):null);let l=performance.now(),sv=0,sec=0;
+const boot=d=>{if(ESSAI){start('gps',merc(...ESSAI))}else{let v=false;try{v=!!localStorage.getItem('friche-gps-actif')}catch{}start('sim',null,d?.res?convertir(d):null,v)}let l=performance.now(),sv=0,sec=0;
   const loop=n=>{const dt=(n-l)/1000;l=n;tick(Math.min(dt,.1));sv+=dt;sec+=dt;if(sec>.2){sec=0;hud()}if(toastT>0&&(toastT-=dt)<=0)$('toast').hidden=true;if(sv>5){sv=0;save();carte()}draw(n/1000);requestAnimationFrame(loop)};requestAnimationFrame(loop);try{if(!ESSAI&&gpsOK()&&localStorage.getItem('friche-gps-actif'))gpsOn()}catch{}};
 addEventListener('pagehide',()=>S&&save());
+document.addEventListener('visibilitychange',()=>{if(!S)return;if(document.visibilityState==='hidden')save();else{const a=(Date.now()-S.last)/1000;if(!fige())absence(a);S.last=Date.now()}});
 const hot=self.claude?.hot;hot?.snapshot?.(()=>mode==='sim'?S:null);if(hot?.ready)hot.ready(boot);else boot(hot?.data);
-self.__friche={get S(){return S},set H(h){S.h=h},force,ens,portee,defense,Q,K,pick,ui,rad,ctr,at,biome,dist,DIR,lireOSM,lireRoutes,RT,tick,aFaire,ACT,paye,coutN,coutB,coutV,zonesN,nbat,maxBat,maxNiv,niVmax,maxFl,B,V,libresV,setSel:k=>{sel=k},cap,ll,merc,BK,cam,choix,envoyer,zones,prod,walkTo:p=>walk=p,suis:v=>follow=v};
+self.__friche={get S(){return S},set H(h){S.h=h},force,ens,portee,defense,Q,K,pick,ui,rad,ctr,at,biome,dist,DIR,lireOSM,lireRoutes,RT,tick,aFaire,ACT,paye,coutN,coutB,coutV,zonesN,nbat,maxBat,maxNiv,niVmax,maxFl,B,V,absence,libresV,setSel:k=>{sel=k},cap,ll,merc,BK,cam,choix,envoyer,zones,prod,walkTo:p=>walk=p,suis:v=>follow=v};
 }
 </script>
 </body>
